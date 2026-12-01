@@ -1,0 +1,99 @@
+# Services: what OpenVorld uses besides the crew's brains, and who provides each one. They are picked once per data folder
+# (when founding a vorld, or in Settings > Voice and web) and every vorld uses them. Nothing here is required: a vorld
+# works with every service off, and each one can be a hosted service or an open-source one you run yourself.
+#
+# slots      what is needed. `providers` are the choices in order; `default` is used until the founder picks.
+# providers  who can do it. `key`: the environment variable its key is read from (a key pasted in Settings is kept on this
+#            computer instead); `key_optional`: works without a key (a server you run). `fields`: settings with defaults
+#            (`slots` limits a field to the slots it is for).
+kind: services
+version: 1
+
+slots:
+  listen:
+    label: Hear you
+    help: Speech to text, for talking to the crew out loud.
+    default: none
+    providers: [none, gradium, openai_speech]
+  speak:
+    label: Crew voices
+    help: Text to speech, so the crew answers out loud.
+    default: system
+    providers: [none, system, gradium, openai_speech]
+  read:
+    label: Read websites
+    help: Opening a website to set up a vorld from a link.
+    default: builtin
+    providers: [builtin, firecrawl, tavily]
+  search:
+    label: Search the web
+    help: Looking up the market around a website, and web research for the crew.
+    default: none
+    providers: [none, searxng, brave, firecrawl, tavily]
+  think:
+    label: Quick thinking
+    help: A fast model for small jobs, such as deciding who a spoken sentence is for or drafting a vorld from a link.
+    default: none
+    providers: [none, gemini, openai_compatible]
+
+providers:
+  none:
+    label: "Off"
+  system:
+    label: This computer's voices
+    note: Free and offline; the voices your operating system already has.
+  builtin:
+    label: Built-in reader
+    note: OpenVorld opens the page itself. No key, no service.
+  gradium:
+    label: Gradium
+    note: Streaming voices, a different one for every crew member.
+    key: GRADIUM_API_KEY
+    site: https://gradium.ai
+  openai_speech:
+    label: OpenAI-compatible speech
+    note: OpenAI, or an open-source server you run, such as Speaches (faster-whisper and Kokoro), Kokoro-FastAPI or LocalAI.
+    key: OPENAI_API_KEY
+    key_optional: true
+    fields:
+      base_url: { label: Address, default: "http://localhost:8000/v1" }
+      stt_model: { label: Model, default: "Systran/faster-whisper-small", slots: [listen] }
+      tts_model: { label: Model, default: "speaches-ai/Kokoro-82M-v1.0-ONNX", slots: [speak] }
+      voice: { label: Voice, default: "af_heart", slots: [speak] }
+  firecrawl:
+    label: Firecrawl
+    note: Open source. Use their cloud with a key, or run it yourself and give its address.
+    key: FIRECRAWL_API_KEY
+    key_optional: true
+    site: https://firecrawl.dev
+    fields:
+      base_url: { label: Address, default: "https://api.firecrawl.dev" }
+  tavily:
+    label: Tavily
+    note: Maps and reads a site, and searches the web.
+    key: TAVILY_API_KEY
+    site: https://tavily.com
+  searxng:
+    label: SearXNG
+    note: An open-source search engine you run yourself (its JSON format must be turned on).
+    fields:
+      base_url: { label: Address, default: "http://localhost:8888" }
+  brave:
+    label: Brave Search
+    key: BRAVE_API_KEY
+    site: https://brave.com/search/api/
+  gemini:
+    label: Gemini
+    note: A Google AI Studio key.
+    key: GEMINI_API_KEY
+    site: https://aistudio.google.com
+    fields:
+      model: { label: Model, default: "gemini-flash-latest" }
+  openai_compatible:
+    label: OpenAI-compatible model
+    note: Ollama, LM Studio, OpenRouter, OpenAI or any other address that speaks the OpenAI API.
+    key: OPENAI_API_KEY
+    key_optional: true
+    fields:
+      base_url: { label: Address, default: "http://localhost:11434/v1" }
+      model: { label: Model, default: "" }

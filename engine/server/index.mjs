@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor } from './vorld.mjs';
 import { officeArt, deskCells, logoForVorld, brandColors } from './office-art.mjs';
+import { servicesView, saveServices } from './services.mjs';
 import { atlasFor, sheetImage, warmArt } from './art.mjs';
 import { gameFor } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage, setQueue, afterInterrupts, QUEUE_MAX } from './threads.mjs';
@@ -136,6 +137,9 @@ route('GET', '/api/boot', () => {
   };
 });
 route('POST', '/api/detect', () => detected(true));
+// services (services.mjs): speech, voices, reading and searching the web, the quick model. One choice per data folder.
+route('GET', '/api/services', () => servicesView(HOME, allPacks()));
+route('PUT', '/api/services', async ({ req }) => saveServices(HOME, allPacks(), await body(req, 20_000)));
 route('GET', '/api/detect/add-yourself', () => ({ text: addYourselfMessage() }));
 route('GET', '/api/profile', () => readProfile(HOME));
 route('PUT', '/api/profile', async ({ req }) => {
@@ -205,6 +209,15 @@ route('POST', '/api/vorlds/:id/crew', async ({ p, req }) => {
   if (n.length) emitTo(p.id)({ type: 'game', notes: n, state: game.snapshot() });
   vorldChanged(p.id);
   return { ...vorldView(next), added };
+});
+// one brain for the whole crew at once (Settings > Brains): every member, the companion included, thinks with it from now on
+route('PUT', '/api/vorlds/:id/brain', async ({ p, req }) => {
+  const ctx = W(p), b = await body(req, 10_000);
+  const brain = cleanMember({ name: 'x', brain: b.brain }, new Set()).brain;
+  if (!brain) fail('pick a brain');
+  const next = saveVorld(ctx, (d) => { for (const m of d.crew ?? []) m.brain = { ...brain }; });
+  vorldChanged(p.id);
+  return vorldView(next);
 });
 route('PUT', '/api/vorlds/:id/crew/:mid', async ({ p, req }) => {
   const ctx = W(p), b = await body(req);

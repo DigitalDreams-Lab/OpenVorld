@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.23.0 - 2026-12-01
+
+- Voice and web: pick who hears you, who speaks for the crew, who reads and searches the web, and a quick model, from hosted or open-source choices, when founding a vorld or in Settings; and give one brain to the whole crew from Settings
+
 ## 0.22.0 - 2026-12-01
 
 - Village or office: pick how a vorld looks when you found it. The office (from TeamDrop) gives each member a desk, parties meet in the Meeting Room, a secretary waits at the reception; the vorld list shows each one's badge

@@ -9,6 +9,8 @@ import { notify, notifyPrefs, setNotifyPrefs } from '../notify';
 import { FolderPicker, useFolderDialog } from './FolderPicker';
 import { openAbout, APP_VERSION, BrandIcon } from './Brand';
 import { AddYourBrain } from './AddYourBrain';
+import { ServicesForm, useServices } from './Services';
+import { useBrainChoices } from './MemberSettings';
 
 /** The same test as the server's: a variable name is SHOUTED; anything else in the key box is a key (and is masked). */
 const looksLikeEnvName = (s: string) => /^[A-Z_][A-Z0-9_]{1,63}$/.test(String(s).trim());
@@ -23,6 +25,7 @@ export function Settings() {
   const [w, setW] = useState({ name: vorld.vorld.name, about: vorld.vorld.about });
   const [profile, setProfile] = useState({ name: vorld.profile?.name ?? '', about: vorld.profile?.about ?? '' });
   const [saving, setSaving] = useState(false);
+  const services = useServices();
   useEffect(() => { api(`/vorlds/${wid}/settings`).then(setS).catch((e) => toast({ kind: 'error', title: e.message })); }, [wid]);
   if (!s) return null;
   const endpoints: any[] = s.providers.filter((p: any) => p.id === 'openai-compatible');
@@ -40,6 +43,7 @@ export function Settings() {
       // the key box takes a key or a variable name: untouched keeps what is saved, emptied forgets it, anything typed is sent for the server to sort out
       const providers = s.providers.map(({ key_input, has_key, ...q }: any) => (key_input === undefined ? q : key_input === '' ? { ...q, api_key_env: '', remove_key: true } : { ...q, api_key: key_input }));
       await api(`/vorlds/${wid}/settings`, { method: 'PUT', body: { providers } });
+      await services.save();
       const savedProfile = await api('/profile', { method: 'PUT', body: profile });
       const next = await api(`/vorlds/${wid}`, { method: 'PUT', body: w });
       const updated = { ...next, profile: savedProfile };
@@ -62,6 +66,7 @@ export function Settings() {
         <h3>Brains</h3>
         <p className="muted">Found on this computer: {s.detected.map((d: any) => d.label).join(', ') || 'no agent CLI'} <button className="link" onClick={async () => { const d = await api('/detect', { body: {} }).catch(() => null); if (d) setS({ ...s, detected: d }); }}>look again</button>. Pick each member's brain in their settings (⚙).</p>
         <AddYourBrain onFound={(d) => setS({ ...s, detected: d })} />
+        <CrewBrain />
         <h4>Model endpoints (OpenAI-compatible)</h4>
         {endpoints.map((p, i) => (
           <div key={i} className="endpoint endpoint-row">
@@ -79,6 +84,10 @@ export function Settings() {
         <div className="row wrap">{Object.keys(presets).map((p) => <button key={p} className="btn small" onClick={() => addEndpoint(p)}>+ {p}</button>)}</div>
         <p className="muted small">Paste the key itself and it stays on this computer (never in the vorld file, a chat or a message), or type the name of an environment variable such as <code>OPENROUTER_API_KEY</code> set before OpenVorld starts. <b>+ openai-compatible</b> is for any other address.</p>
 
+        <h3>Voice and web</h3>
+        <p className="muted">Who hears you, who speaks for the crew, who reads and searches the web, and a quick model for small jobs. Hosted or open source, all optional.</p>
+        {services.view && <ServicesForm view={services.view} draft={services.draft} setDraft={services.setDraft} />}
+
         <ProjectFolder />
         <DefaultFolder />
         <h3>Sound</h3>
@@ -88,6 +97,31 @@ export function Settings() {
         <div className="settings-about"><p className="muted small">Saved on this computer in <code>{s.storage.vorld}</code></p><button className="link" onClick={openAbout}>About OpenVorld</button></div>
         <div className="row end"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button></div>
       </div>
+    </div>
+  );
+}
+
+/** One brain for the whole crew at once: every member, the companion included. Each member can still pick another in their settings. */
+function CrewBrain() {
+  const wid = useStore((s) => s.vorldId)!;
+  const { choices } = useBrainChoices(wid);
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    if (!pick || busy) return;
+    const [provider, name] = pick.split('#');
+    setBusy(true);
+    try { const next = await api(`/vorlds/${wid}/brain`, { method: 'PUT', body: { brain: { provider, name: name || undefined } } }); setState({ vorld: next }); emit('vorld', next); play('seal.approved'); toast({ kind: 'info', title: 'The whole crew uses this brain now' }); }
+    catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="row wrap crew-brain">
+      <label className="grow">Brain for the whole crew<select className="field" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <option value="">Choose…</option>
+        {choices.map((c: any) => <option key={c.value} value={c.value}>{c.label}</option>)}
+      </select></label>
+      <button type="button" className="btn small" disabled={!pick || busy} onClick={apply}>{busy ? 'Applying…' : 'Use for everyone'}</button>
     </div>
   );
 }
