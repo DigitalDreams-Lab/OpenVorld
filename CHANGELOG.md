@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.27.0 - 2026-12-01
+
+- Sign in to Claude from a chat: when Claude Code is signed out, the error in the chat offers a button that runs Claude Code's own sign-in (your browser opens Anthropic's page; a pasted code is passed on) and shows when it is done. OpenVorld never sees a password or token.
+
 ## 0.26.0 - 2026-12-01
 
 - Delete a vorld from Settings (type its name to confirm; your folders stay). Every member is told to say only what is true and to ask for what it needs. Safer serving: security headers and a strict content security policy on the app's page, static paths normalized, thread and party ids checked before they become file names. An "allow once" given during a turn is kept for the next one. On Antigravity, a hiccup that starts no conversation is retried, and the companion and a CTO think on the deep tier (Neon), the crew on Hydrogen. A Gemini preset for API brains.
@@ -20,7 +24,7 @@ Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): p
 
 ## 0.22.0 - 2026-12-01
 
-- Village or office: pick how a vorld looks when you found it. The office (from TeamDrop) gives each member a desk, parties meet in the Meeting Room, a secretary waits at the reception; the vorld list shows each one's badge
+- Village or office: pick how a vorld looks when you found it. The office gives each member a desk, parties meet in the Meeting Room, a secretary waits at the reception; the vorld list shows each one's badge
 
 ## 0.21.1 - 2026-11-24
 
