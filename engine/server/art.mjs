@@ -24,12 +24,13 @@ function characterPage(file, characters, size) {
 
 /** Original sheets remain available; paged character images are generated without changing the artwork. */
 export function sheetImage(packs, name) {
-  const files = sheetFiles(packs), page = /^characters-page-(\d+)-(\d+)$/.exec(name);
-  if (!page) return files[name]?.file ? fs.readFileSync(files[name].file) : null;
-  const file = files.characters?.file;
+  const files = { ...sheetFiles(packs), ...sheetFiles(packs, 'office') }, page = /^((?:office_)?characters)-page-(\d+)-(\d+)$/.exec(name);
+  if (!page) return Object.hasOwn(files, name) && files[name]?.file ? fs.readFileSync(files[name].file) : null;
+  const file = files[page[1]]?.file;
   if (!file) return null;
   const raw = fs.readFileSync(file), layout = characterPage(file, packs.byKind.default_art?.default_art?.characters, pngSize(raw));
   if (!layout) return null;
+  page.splice(1, 1);                                  // [match, col, row] from here on, for either character sheet
   if (Number(page[1]) * layout.edge >= layout.width || Number(page[2]) * layout.edge >= layout.height) return null;
   const stat = fs.statSync(file), revision = `${stat.mtimeMs}:${stat.size}:${layout.edge}`;
   let cache = pageCache.get(file);
@@ -55,7 +56,7 @@ export function sheetImage(packs, name) {
 }
 
 /** Cut the character pages now (at start-up), so the first vorld opened does not wait for them. */
-export function warmArt(packs) { try { sheetImage(packs, 'characters-page-0-0'); } catch { /* the first request tries again */ } }
+export function warmArt(packs) { for (const s of ['characters', 'office_characters']) { try { sheetImage(packs, `${s}-page-0-0`); } catch { /* the first request tries again */ } } }
 
 const keyOf = (id) => String(id).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'x';
 
@@ -64,12 +65,29 @@ export function sheetFile(packs, rel) {
   return [...(packs.sources['default_art/default_art'] ?? [])].reverse().map((f) => path.join(path.dirname(f), rel)).find((f) => fs.existsSync(f)) ?? null;
 }
 
-/** Every sheet the art config names: id -> { rel, file }. The character sheet is `characters`. */
-export function sheetFiles(packs) {
+/**
+ * The art config a mode draws with. A village uses default-art.yaml as it is. An office swaps in its own characters and
+ * portraits (`office:`), adds its own sheets (the cat), keeps the shared ones (the icons) and leaves out the village's world
+ * and buildings. The office's own sheets are named `office_<id>`, so they never share an image name with the village's.
+ */
+export function artConfig(packs, mode = 'village') {
   const cfg = packs.byKind.default_art?.default_art ?? {};
+  const own = new Set(), name = (id) => (own.has(id) ? `office_${id}` : id);
+  if (mode !== 'office' || !cfg.office) return { cfg, name };
+  const o = cfg.office, sheets = {};
+  for (const [id, g] of Object.entries(cfg.sheets ?? {})) if (!['world', 'buildings'].includes(id)) sheets[id] = g;
+  if (sheets.portraits && o.portraits) { sheets.portraits = { ...sheets.portraits, file: o.portraits }; own.add('portraits'); }
+  for (const [id, g] of Object.entries(o.sheets ?? {})) { sheets[id] = g; own.add(id); }
+  if (cfg.characters && o.characters) own.add('characters');
+  return { cfg: { ...cfg, characters: cfg.characters && { ...cfg.characters, ...(o.characters ? { file: o.characters } : {}) }, sheets }, name };
+}
+
+/** Every sheet the art config of a mode names: image name -> { rel, file }. The character sheet is `characters` (`office_characters` in an office). */
+export function sheetFiles(packs, mode = 'village') {
+  const { cfg, name } = artConfig(packs, mode);
   const out = {};
-  if (cfg.characters?.file) out.characters = cfg.characters.file;
-  for (const [id, g] of Object.entries(cfg.sheets ?? {})) out[id] = g.file;
+  if (cfg.characters?.file) out[name('characters')] = cfg.characters.file;
+  for (const [id, g] of Object.entries(cfg.sheets ?? {})) out[name(id)] = g.file;
   return Object.fromEntries(Object.entries(out).map(([id, rel]) => [id, { rel, file: sheetFile(packs, rel) }]));
 }
 
@@ -78,10 +96,11 @@ export function sheetFiles(packs) {
  * Characters: the founder and the companion have their own rows; agents take the agent rows in crew order.
  */
 export function atlasFor(ctx) {
-  const cfg = ctx.packs.byKind.default_art?.default_art ?? {};
-  const files = sheetFiles(ctx.packs);
+  const { cfg, name } = artConfig(ctx.packs, ctx.mode);
+  const files = sheetFiles(ctx.packs, ctx.mode);
   const sheets = [];
   const sizeOf = (id) => { const f = files[id]?.file; return f ? pngSize(fs.readFileSync(f)) : null; };
+  const CH = name('characters');
   const ch = cfg.characters;
   const rows = ch?.rows ?? [];
   const agentRows = rows.map((r, i) => (r.for === 'agent' ? i : -1)).filter((i) => i >= 0);
@@ -99,8 +118,8 @@ export function atlasFor(ctx) {
     return agentRows.length ? agentRows[k % agentRows.length] : 0;
   };
   const people = [{ id: 'founder', role: 'founder' }, ...ctx.crew];
-  const sig = ['character-pages-v1'];
-  const size = sizeOf('characters');
+  const sig = ['character-pages-v1', ctx.mode ?? 'village'];
+  const size = sizeOf(CH);
   if (ch && size) {
     const cells = ch.dirs.length * ch.frames, cols = cells + (ch.portrait ? 1 : 0), cell = size.width / cols, frames = {};
     for (const m of people) {
@@ -110,12 +129,12 @@ export function atlasFor(ctx) {
       for (const [d, src] of Object.entries(ch.mirror ?? {})) for (let f = 0; f < ch.frames; f++) if (frames[`${key}_${src}_${f}`]) frames[`${key}_${d}_${f}`] = { ...frames[`${key}_${src}_${f}`], flip: true };
       if (ch.portrait) frames[`${key}_portrait`] = { x: cells * cell, y, w: cell, h: cell, kind: 'sprite' };
     }
-    const layout = characterPage(files.characters?.file, ch, size);
-    if (!layout) sheets.push({ group: 'characters', image: 'characters', frames });
+    const layout = characterPage(files[CH]?.file, ch, size);
+    if (!layout) sheets.push({ group: 'characters', image: CH, frames });
     else {
       const pages = new Map();
       for (const [name, frame] of Object.entries(frames)) {
-        const col = Math.floor(frame.x / layout.edge), row = Math.floor(frame.y / layout.edge), image = `characters-page-${col}-${row}`;
+        const col = Math.floor(frame.x / layout.edge), row = Math.floor(frame.y / layout.edge), image = `${CH}-page-${col}-${row}`;
         if (!pages.has(image)) pages.set(image, { group: 'characters', image, frames: {} });
         pages.get(image).frames[name] = { ...frame, x: frame.x - col * layout.edge, y: frame.y - row * layout.edge };
       }
@@ -123,14 +142,14 @@ export function atlasFor(ctx) {
     }
   }
   for (const [id, g] of Object.entries(cfg.sheets ?? {})) {
-    const s = sizeOf(id);
+    const s = sizeOf(name(id));
     if (!s) continue;
     const cell = s.width / g.cols, frames = {};
     if (id === 'portraits') {
       g.cells.forEach((name, i) => { if (name !== '_') frames[name] = { x: (i % g.cols) * cell, y: Math.floor(i / g.cols) * cell, w: cell, h: cell, kind: 'sprite' }; });
       for (const m of people) { const r = rowOf(m); frames[`c_${keyOf(m.id)}_portrait`] = { x: (r % g.cols) * cell, y: Math.floor(r / g.cols) * cell, w: cell, h: cell, kind: 'sprite' }; }
     } else g.cells.forEach((name, i) => { if (name !== '_') frames[name] = { x: (i % g.cols) * cell, y: Math.floor(i / g.cols) * cell, w: cell, h: cell, kind: name.startsWith('t_') ? 'tile' : 'sprite' }; });
-    sheets.push({ group: id, image: id, frames });
+    sheets.push({ group: id, image: name(id), frames });
   }
   for (const s of Object.values(files)) if (s.file) sig.push(s.file, fs.statSync(s.file).mtimeMs);
   sig.push(people.map((p) => `${p.id}:${p.avatar ?? ''}`).join(','));

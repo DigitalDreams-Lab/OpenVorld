@@ -16,7 +16,7 @@ All of it sits under `OPENVORLD_HOME`, which defaults to `~/.openvorld`.
 ```
 packs/                      your own packs (optional)
 vorlds/<id>/
-  vorld.yaml                name, about, project folder, theme, crew, brains
+  vorld.yaml                name, about, mode (office; none = village), project folder, theme, crew, brains
   project/                  the shared project folder, unless vorld.yaml points at your own
   parties/<id>.json         a party: name, goal and members (the first leads)
   threads/index.json        every conversation: a chat with one member, or a party's shared room
@@ -91,7 +91,8 @@ Messages support isolated HTML/SVG previews (from fenced blocks, complete markup
 `ui/AgentBalloons.tsx` shows each member's current action or latest response line above their map avatar, including a compact live preview while browsing. The scene reports camera-projected anchors after rendering, so balloons follow movement and zoom without updating the React store on every frame. Final lines persist briefly per member across party handoffs; restored idle browser frames do not reopen a window.
 
 - `screens/`: Title (choose a vorld), Onboarding (found one) and Game.
-- `game/VorldScene.ts`: the Phaser map, with houses, the plaza with the Party Hall, members walking, speech balloons and the "!" markers.
+- `game/VorldScene.ts`: the village map, with houses, the plaza with the Party Hall, members walking, speech balloons and the "!" markers.
+- `game/OfficeScene.ts`: the office map (office mode). The floor plan is `engine/server/office.mjs`; the painted office, desks and chairs are graded toward the vorld's brand colors by `office-art.mjs` and `grade.mjs`. Crew members work at desks whose monitors show their live turn (`screens.ts`), take breaks in the lounge between tasks (`sim.ts`), and parties meet around the meeting table. `Game.tsx` picks the scene from the vorld's `mode`; both scenes answer the same store events.
 - `ui/`: React panels. `PartyHall.tsx` + `PartyPanel.tsx`, `MemberPanel.tsx` + `Thread.tsx` (one conversation), `WritCard.tsx`, `Settings.tsx`, `MemberSettings.tsx`, `CrewBar.tsx`, `Hud.tsx`, `Deeds.tsx`.
 - `store.ts`: one small store. Server events arrive over the WebSocket, and `Game.tsx` sends them on to the store and the scene.
 
