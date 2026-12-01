@@ -640,3 +640,14 @@ select.field.small { padding-right: 26px; }
 .agent-balloon.speech:hover { outline: none; }
 @keyframes speech-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-balloon.speech { animation: none; } }
+
+/* voice and web services (Settings, and the New vorld form) */
+.services { display: grid; gap: 10px; }
+.service { display: grid; gap: 4px; padding: 8px 10px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: #fffaf0; }
+.service-pick { display: grid; grid-template-columns: 1fr minmax(180px, 240px); gap: 10px; align-items: center; }
+.service-pick small { display: block; font-weight: 400; }
+.service-note { margin: 0; }
+.service-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 10px; }
+.service-fields label { font-size: 12px; }
+.services-summary { line-height: 1.5; }
+.crew-brain { align-items: end; gap: 8px; margin: 6px 0 10px; }

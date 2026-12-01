@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { play } from '../audio/sfx';
+import { ServicesForm, servicesSummary, useServices } from '../ui/Services';
 
 type Agent = { name: string; job: string; function: string; slot?: number; edited?: boolean };
 
@@ -34,6 +35,8 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
     try { const r = await api('/fs/pick', { body: { start: project || undefined, prompt: 'Choose the project folder' } }); if (r.path) setProject(r.path); }
     catch (e: any) { setError(e.message); play('ui.error'); }
   };
+  const services = useServices();
+  const [showServices, setShowServices] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const t = templates.find((x) => x.id === template);
@@ -43,6 +46,7 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
   const found = async () => {
     setBusy(true); setError('');
     try {
+      await services.save();                 // voice and web are shared by every vorld: saved first, so this one starts with them
       const r = await api('/vorlds', { body: { mode, name, about, template, crew: crew.map(({ edited, ...a }) => a), companion, brain: { provider: brain }, project: ownFolder ? project : null } });
       play('trial.passed'); onDone(r.id);
     } catch (e: any) { setError(e.message); play('ui.error'); } finally { setBusy(false); }
@@ -123,6 +127,16 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
             ))}
           </div>
         </section>
+
+        {services.view && (
+          <section>
+            <h3>Voice and web</h3>
+            <p className="muted small">Who hears you, who speaks for the crew, and who reads and searches the web. All optional; every vorld on this computer shares them.</p>
+            {showServices
+              ? <ServicesForm view={services.view} draft={services.draft} setDraft={services.setDraft} />
+              : <p className="small services-summary">{servicesSummary(services.view, services.draft)} <button type="button" className="link" onClick={() => setShowServices(true)}>Change</button></p>}
+          </section>
+        )}
 
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">
