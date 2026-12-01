@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.27.2 - 2026-12-01
+
+- A guide for running OpenVorld on a Linux server and using it from another computer: install, a systemd user service, an SSH tunnel or Tailscale to reach it, what differs remotely, and a safety checklist. Tests check, on a real server process, that it listens on loopback only and answers only to the host names it was told about.
+
 ## 0.27.1 - 2026-12-01
 
 - README shows the office: a village and an office side by side, a party in each, and the new vorld form with the Village or Office choice. The screenshot script builds an office demo world (Launch Studio HQ) and points at parties by name now that every vorld has an all-hands room.

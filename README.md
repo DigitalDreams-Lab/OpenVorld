@@ -85,6 +85,8 @@ npm run desktop
 
 Prefer the browser? Run `npm run dev` and open the local address it prints.
 
+Want it on a Linux server that you use from a laptop or phone? The engine stays on `127.0.0.1` and you reach it through an SSH tunnel or a private network such as Tailscale, never an open port: see [running it remotely](docs/REMOTE.md).
+
 On macOS, build and install your own desktop copy with `npm run desktop:install`. For packaged builds, see the [releases page](https://github.com/DigitalDreams-Lab/OpenVorld/releases).
 
 ![The OpenVorld startup screen, with its gold V icon and two demo vorlds: Launch Studio HQ with an Office badge and Launch Studio with a Village badge.](docs/images/startup.png)
