@@ -27,7 +27,7 @@ providers:
     models:
       source: command
       command: [agy, models]
-      tiers: { fast: gemini-3.8-flash-medium, balanced: gemini-4-argon-medium, deep: gemini-4-hydrogen-high }
+      tiers: { fast: gemini-3.8-flash-medium, balanced: gemini-4-hydrogen-medium, deep: gemini-4-neon-medium }       # Hydrogen for the crew, Neon for the companion and a CTO (agents/runner.mjs: brainOf)
 
   opencode:
     label: OpenCode
@@ -40,6 +40,7 @@ providers:
     models: { source: endpoint, path: /models }
     presets:
       openai-compatible: { base_url: "" }          # any address: type it, then the key
+      gemini:     { base_url: "https://generativelanguage.googleapis.com/v1beta/openai", api_key_env: GEMINI_API_KEY }   # Google AI Studio key
       openrouter: { base_url: "https://openrouter.ai/api/v1" }
       openai:     { base_url: "https://api.openai.com/v1", api: responses }   # OpenAI itself
       ollama:     { base_url: "http://localhost:11434/v1", api_key: null }

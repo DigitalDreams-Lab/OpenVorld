@@ -226,6 +226,15 @@ export function cleanMember(input, taken, role = 'agent') {
   return m;
 }
 
+/** Delete a vorld for good: its folder under the data folder goes (crew, chats, memory, vaults). Folders it worked on elsewhere stay. */
+export function deleteVorld(id) {
+  vorldCtx(id);                                                       // checks the id and that it exists
+  const dir = path.resolve(vorldsDir(), id);
+  if (path.dirname(dir) !== path.resolve(vorldsDir())) bad('bad vorld id');
+  fs.rmSync(dir, { recursive: true, force: true });
+  cache.delete(id);
+}
+
 // ---------- creating a vorld ----------
 /**
  * Found a vorld from the onboarding form: { name, about, template, project, companion: {name, form, species, brain}, crew: [{name, job, function,

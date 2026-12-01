@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.26.0 - 2026-12-01
+
+- Delete a vorld from Settings (type its name to confirm; your folders stay). Every member is told to say only what is true and to ask for what it needs. Safer serving: security headers and a strict content security policy on the app's page, static paths normalized, thread and party ids checked before they become file names. An "allow once" given during a turn is kept for the next one. On Antigravity, a hiccup that starts no conversation is retried, and the companion and a CTO think on the deep tier (Neon), the crew on Hydrogen. A Gemini preset for API brains.
+
 ## 0.25.0 - 2026-12-01
 
 - Start from a link: give a website when founding a vorld and the form is filled with a draft (name, brief, brand colors and logo, a crew with jobs, objectives and first-day intros), read with the built-in reader, Firecrawl or Tavily, searched with SearXNG, Brave, Firecrawl or Tavily, and drafted by the quick model you pick. The vorld profile (website, slogan, mission, brief, brand voice, colors, logo) is editable in Settings and read by every member; an office wears its brand colors; the crew gets a web_research tool behind a net.fetch writ.
