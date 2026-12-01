@@ -115,7 +115,7 @@ You don't have to write this yourself. **Copy integration prompt** (in Settings 
 
 `packs/core/services.yaml` lists what OpenVorld can use besides the crew's brains, and who can provide each one: **hear you** (speech to text), **crew voices** (text to speech), **read websites**, **search the web**, and **quick thinking** (a fast model for small jobs). Each has a hosted choice and an open-source or local one: OpenAI-compatible speech (Speaches, Kokoro-FastAPI, LocalAI or OpenAI), the system's own voices, a built-in page reader or Firecrawl (cloud or self-hosted), SearXNG, and any OpenAI-compatible model such as Ollama. Gradium, Tavily, Brave and Gemini are there too.
 
-The founder picks them when founding a vorld (folded under *Voice and web*) or in Settings. The choice is stored once per data folder in `<home>/services.json` and shared by every vorld; keys go to `<home>/service-keys.json` (owner-only) or are read from an environment variable. A pack can add a provider to a slot, or change a default:
+*Read websites* and *quick thinking* draft a vorld from a link in the new-vorld form; *search the web* adds a look at the market there and gives the crew the `web_research` tool (behind a `net.fetch` writ). The founder picks them when founding a vorld (folded under *Voice and web*) or in Settings. The choice is stored once per data folder in `<home>/services.json` and shared by every vorld; keys go to `<home>/service-keys.json` (owner-only) or are read from an environment variable. A pack can add a provider to a slot, or change a default:
 
 ```yaml
 kind: services

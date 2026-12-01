@@ -1,13 +1,15 @@
-// Founding a vorld: one short form. Pick how it looks (a village or an office), name it, say what it is for, pick its
+// Founding a vorld: one short form. Pick how it looks (a village or an office), optionally start from a website (it is read and a
+// draft fills the form: name, profile, brand and a crew), name it, say what it is for, pick its
 // project folder (the one place the whole crew works on), pick a start (a crew and a starter party), name your companion
 // and pick the brain everyone thinks with.
 // Everything can be changed later in the game.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { play } from '../audio/sfx';
 import { ServicesForm, servicesSummary, useServices } from '../ui/Services';
+import { FromLink, ProfileFields, emptyProfile, type Draft, type Profile } from '../ui/VorldProfile';
 
-type Agent = { name: string; job: string; function: string; slot?: number; edited?: boolean };
+type Agent = { name: string; job: string; function: string; slot?: number; edited?: boolean; gender?: string | null; intro?: string; personality?: string; objectives?: string[] };
 
 export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id: string) => void; onCancel: () => void }) {
   const templates: any[] = boot.templates;
@@ -37,6 +39,18 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
   };
   const services = useServices();
   const [showServices, setShowServices] = useState(false);
+  const servicesRef = useRef<HTMLElement>(null);
+  const thinkPicked = ((services.draft.think ?? services.view?.choices?.think)?.provider ?? 'none') !== 'none';
+  // started from a link: the draft's profile, the job (its logo is kept when the vorld is founded) and the logo to show
+  const [profile, setProfile] = useState<Profile>(emptyProfile());
+  const [showProfile, setShowProfile] = useState(false);
+  const [drop, setDrop] = useState<{ job: string; logo: string | null; useLogo: boolean } | null>(null);
+  const takeDraft = (d: Draft, job: string, logo: string | null) => {
+    setName(d.name); setAbout(d.about);
+    setProfile({ website: d.website, slogan: d.slogan, mission: d.mission, brief: d.brief, language: d.language, brand: d.brand });
+    setCrew(d.crew.map((c) => ({ ...c, edited: true })));
+    setDrop({ job, logo, useLogo: !!logo }); setShowProfile(true);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const t = templates.find((x) => x.id === template);
@@ -47,7 +61,9 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
     setBusy(true); setError('');
     try {
       await services.save();                 // voice and web are shared by every vorld: saved first, so this one starts with them
-      const r = await api('/vorlds', { body: { mode, name, about, template, crew: crew.map(({ edited, ...a }) => a), companion, brain: { provider: brain }, project: ownFolder ? project : null } });
+      const r = await api('/vorlds', { body: { mode, name, about, template, crew: crew.map(({ edited, ...a }) => a), companion, brain: { provider: brain }, project: ownFolder ? project : null,
+        ...profile, ...(drop ? { drop: drop.job, use_logo: drop.useLogo } : {}) } });
+      if (crew.some((a) => a.intro?.trim())) { try { sessionStorage.setItem('ov.intro', r.id); } catch { /* storage unavailable */ } }
       play('trial.passed'); onDone(r.id);
     } catch (e: any) { setError(e.message); play('ui.error'); } finally { setBusy(false); }
   };
@@ -72,8 +88,22 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
         )}
 
         <section>
+          <h3>Start from a link <small className="muted">(optional)</small></h3>
+          <p className="muted small">Give the website of your business or project: it is read, and the form below is filled with a draft (name, brief, brand and a crew that fits). You can change everything before you create it.</p>
+          <FromLink mode={mode} ready={thinkPicked} beforeStart={services.save} onDraft={takeDraft}
+            onSetup={() => { setShowServices(true); setTimeout(() => servicesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }} />
+          {drop?.logo && <label className="radio drop-logo-row"><img className="drop-logo" src={drop.logo} alt="The logo found on the site" /><input type="checkbox" checked={drop.useLogo} onChange={(e) => setDrop({ ...drop, useLogo: e.target.checked })} /> Use this logo</label>}
+        </section>
+
+        <section>
           <label>Name<input className="field" dir="auto" autoFocus value={name} maxLength={60} placeholder="e.g. Lantern Tea Co." onChange={(e) => setName(e.target.value)} /></label>
           <label>What is it for?<textarea className="field" dir="auto" rows={2} value={about} maxLength={400} placeholder="The project, company or activity your crew works on. Every crew member reads this." onChange={(e) => setAbout(e.target.value)} /></label>
+        </section>
+
+        <section>
+          {showProfile
+            ? <><h3>Profile</h3><ProfileFields value={profile} onChange={setProfile} office={mode === 'office'} /></>
+            : <p className="small"><button type="button" className="link" onClick={() => setShowProfile(true)}>+ Slogan, mission, brief and brand colors</button> <span className="muted">(optional; every crew member reads them)</span></p>}
         </section>
 
         <section>
@@ -107,7 +137,7 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
             <div key={i} className="ob-agent">
               <input className="field" dir="auto" value={a.name} maxLength={40} placeholder="Name" onChange={(e) => setAgent(i, { name: e.target.value })} />
               <input className="field" dir="auto" value={a.job} maxLength={40} placeholder="Job title" onChange={(e) => setAgent(i, { job: e.target.value })} />
-              <input className="field grow" dir="auto" value={a.function} maxLength={400} placeholder="What they do" onChange={(e) => setAgent(i, { function: e.target.value })} />
+              <input className="field grow" dir="auto" value={a.function} maxLength={400} placeholder="What they do" title={a.objectives?.length ? `Objectives:\n${a.objectives.map((o) => `• ${o}`).join('\n')}` : undefined} onChange={(e) => setAgent(i, { function: e.target.value })} />
               <button type="button" className="x" aria-label={`Remove ${a.name}`} onClick={() => setCrew((c) => c.filter((_, k) => k !== i))}>✕</button>
             </div>
           ))}
@@ -129,7 +159,7 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
         </section>
 
         {services.view && (
-          <section>
+          <section ref={servicesRef}>
             <h3>Voice and web</h3>
             <p className="muted small">Who hears you, who speaks for the crew, and who reads and searches the web. All optional; every vorld on this computer shares them.</p>
             {showServices

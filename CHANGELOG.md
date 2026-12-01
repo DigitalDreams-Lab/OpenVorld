@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.25.0 - 2026-12-01
+
+- Start from a link: give a website when founding a vorld and the form is filled with a draft (name, brief, brand colors and logo, a crew with jobs, objectives and first-day intros), read with the built-in reader, Firecrawl or Tavily, searched with SearXNG, Brave, Firecrawl or Tavily, and drafted by the quick model you pick. The vorld profile (website, slogan, mission, brief, brand voice, colors, logo) is editable in Settings and read by every member; an office wears its brand colors; the crew gets a web_research tool behind a net.fetch writ.
+
 ## 0.24.0 - 2026-12-01
 
 - Talk out loud in a village or an office: hold Space or press the microphone, a name or standing next to someone picks who answers, the crew answers in their own voices and moves when asked; Gradium, an open-source speech server or the system voices

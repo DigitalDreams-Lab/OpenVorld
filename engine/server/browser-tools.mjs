@@ -25,5 +25,16 @@ export const SECRET_TOOL = { name: 'secret_ask', description: 'Ask the founder f
 // Looking back at older chats (memory.mjs): also not a browser tool, and it travels over the same bridge.
 export const RECALL_TOOL = { name: 'recall', description: 'Look back at your older chats with the founder and party rooms you spoke in. Give a query to search them (you get the best matches with a summary and a matching line), or a chat id to read that chat. With neither, you get your latest chats.',
   properties: { query: { type: 'string', description: 'Words to search for, e.g. "pricing page launch date"' }, chat: { type: 'string', description: 'A chat id from an earlier answer or from your memory, to read that chat' } }, required: [] };
-export const BRIDGE_TOOLS = [...BROWSER_TOOLS, SECRET_TOOL, RECALL_TOOL];
+// Researching the web with the search service the founder picked (web.mjs): also over the bridge, offered when a search service is set up.
+export const RESEARCH_TOOL = {
+  name: 'web_research',
+  description: 'Search the open web and get sources, with the search service the founder set up. depth "quick" (default): a web search with the best passages. depth "deep" (slower, use it sparingly): a search, and the top pages read in full. Or give urls to read those pages. Always say which sources you used.',
+  properties: {
+    query: { type: 'string', description: 'The question or topic, in full words, e.g. "How do tea subscription brands reduce churn?"' },
+    depth: { type: 'string', enum: ['quick', 'deep'], description: 'quick = search (default), deep = search and read the top pages' },
+    urls: { type: 'array', items: { type: 'string' }, description: 'Optional: up to 5 pages to read in full instead of searching' },
+  },
+  required: [],
+};
+export const BRIDGE_TOOLS = [...BROWSER_TOOLS, SECRET_TOOL, RECALL_TOOL, RESEARCH_TOOL];
 export const isBrowserTool = (name) => BROWSER_TOOLS.some((t) => t.name === name);
