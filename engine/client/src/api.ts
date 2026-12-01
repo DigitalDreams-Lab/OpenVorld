@@ -54,6 +54,18 @@ export async function vorldLogo(vorld: string): Promise<Blob | null> {
   const res = await authenticatedFetch(`/api/vorlds/${encodeURIComponent(vorld)}/logo`, { cache: 'no-store' });
   return res.ok ? res.blob() : null;
 }
+/** The logo a "start from a link" job found on the site, or null. */
+export async function droppedLogo(job: string): Promise<Blob | null> {
+  const res = await authenticatedFetch(`/api/drop/${encodeURIComponent(job)}/logo`, { cache: 'no-store' });
+  return res.ok ? res.blob() : null;
+}
+/** Give the vorld a new logo (an image file); resolves the vorld view. */
+export async function uploadVorldLogo(vorld: string, file: Blob) {
+  const res = await authenticatedFetch(`/api/vorlds/${encodeURIComponent(vorld)}/logo`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
+  return data;
+}
 export async function artImage(name: string) {
   const res = await authenticatedFetch(`/api/art/${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error('Art unavailable'); return res.blob();

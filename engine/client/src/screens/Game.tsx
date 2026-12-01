@@ -9,7 +9,7 @@ import { VorldScene } from '../game/VorldScene';
 import { OfficeScene } from '../game/OfficeScene';
 import { PANELS } from '../game/commands';
 import { loadGenerated } from '../game/pixels';
-import { applyUiTheme, resetUiTheme, BODY_FONT } from '../theme';
+import { applyUiTheme, resetUiTheme, brandPalette, BODY_FONT } from '../theme';
 import { Hud } from '../ui/Hud';
 import { CrewBar } from '../ui/CrewBar';
 import { MemberPanel } from '../ui/MemberPanel';
@@ -24,7 +24,13 @@ import { Toasts } from '../ui/Toasts';
 import { AgentBalloons } from '../ui/AgentBalloons';
 import { lastActivityLine } from '../activity';
 import { VoiceDock } from '../ui/VoiceDock';
-import { canListen, loadVoiceConfig, pttDown, pttUp, stop as stopVoice } from '../voice';
+import { canListen, introduce, loadVoiceConfig, pttDown, pttUp, stop as stopVoice } from '../voice';
+
+/** A vorld just drafted from a link (the new-vorld form leaves a note): once it is on screen, the crew introduces itself, once. */
+function introOnce(wid: string) {
+  try { if (sessionStorage.getItem('ov.intro') !== wid) return; sessionStorage.removeItem('ov.intro'); } catch { return; }
+  setTimeout(() => void introduce(wid), 1200);
+}
 
 export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -34,6 +40,9 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   const partyId = useStore((s) => s.partyId);
   const [err, setErr] = useState<string | null>(null);
   const [ready, setReady] = useState(false);       // the map has drawn its first frame; until then a loading screen covers the empty canvas
+  // an office's interface follows its brand colors, also when they are changed in Settings (a village keeps its own palette)
+  const brandKey = vorld?.mode === 'office' ? (vorld.vorld?.brand?.colors ?? []).join(',') : '';
+  useEffect(() => { if (vorld?.mode === 'office') applyUiTheme(brandPalette(brandKey ? brandKey.split(',') : [], vorld.theme?.palette)); }, [brandKey]);
 
   // load the vorld, then start Phaser once the art and fonts are ready
   useEffect(() => {
@@ -47,7 +56,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         void loadOpenWrits(wid);                    // requests for access that were waiting before this window opened
         // what each member's browser last showed (a window opened after they stopped browsing)
         for (const c of w.crew) api(`/vorlds/${wid}/browser/${c.id}`).then((f) => { if (!dead && f?.image) handleBrowser({ ...f, role: c.id, active: false }); }).catch(() => {});
-        applyUiTheme(w.theme.palette);
+        applyUiTheme(w.mode === 'office' ? brandPalette(w.vorld.brand?.colors, w.theme.palette) : w.theme.palette);
         await Promise.all(['400', '600', '700'].map((weight) => document.fonts.load(`${weight} 8px "${BODY_FONT}"`)));
         if (dead) return;
         game = new Phaser.Game({
@@ -125,6 +134,9 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       // a village is drawn when its scene starts; an office once its painting has arrived (a few megabytes, after the scene starts)
       on('scene-ready', () => { if (getState().vorld?.mode !== 'office') setReady(true); }),
       on('map-drawn', () => setReady(true)),
+      // a vorld just drafted from a link: once it is on screen, the crew introduces itself (once)
+      on('scene-ready', () => { if (getState().vorld?.mode !== 'office') introOnce(wid); }),
+      on('map-drawn', () => introOnce(wid)),
       on('parties', () => setState({ modal: 'parties', partyEdit: null })),
       on('vorld-settings', () => setState({ modal: 'settings', partyEdit: null })),     // the office's lobby wall
     ];

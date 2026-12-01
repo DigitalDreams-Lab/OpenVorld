@@ -56,6 +56,20 @@ export function brainOf(ctx, id) {
  */
 export const VOICE_LAYER = "The founder is talking to you out loud (their message is flagged [voice]). Do the job exactly as you would in a written chat, with all your tools and access, and answer in the chat as usual. Your reply is also read aloud, but only its FIRST paragraph, so keep that paragraph short: one sentence, two at most (under 30 words), in the language the founder speaks, plain spoken words saying what you did or found, or what you need from them; no markdown, lists, links, code, emojis or stage directions in it. Put details, lists and links after a blank line: those are written in the chat, not spoken. If you are going to use a tool first, open with one short, natural sentence as its own paragraph (\"One moment, let me check.\"), varied each time, then do the work. A crew member only answers when you write @Name (the @ is not read aloud), so never address one unless you need them to act next.";
 
+/** What every member knows about the vorld beyond its one-line "about": its slogan, mission, brand voice and brief, and their own objectives. */
+export function vorldContext(ctx, m) {
+  const d = ctx.doc, lines = [];
+  if (d.website) lines.push(`Website: ${d.website}`);
+  if (d.slogan) lines.push(`Slogan: ${d.slogan}`);
+  if (d.mission) lines.push(`Mission: ${d.mission}`);
+  if (d.brand?.voice) lines.push(`Brand voice: ${d.brand.voice}`);
+  const out = [];
+  if (lines.length) out.push(`About ${d.name}:\n${lines.join('\n')}`);
+  if (d.brief) out.push(`The brief (read it before every task; it is what ${d.name} is and wants now):\n${d.brief}`);
+  if (m?.objectives?.length) out.push(`Your objectives:\n${m.objectives.map((o) => `- ${o}`).join('\n')}`);
+  return out.join('\n\n');
+}
+
 function systemPrompt(ctx, id, benchId, scope = {}, threadId = null, voice = false) {
   const m = ctx.member(id);
   const crew = ctx.crew.filter((c) => c.id !== id).map((c) => `${c.name} (${c.job}${c.function ? `: ${c.function}` : ''})`).join('; ') || 'nobody yet';
@@ -68,7 +82,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null, voice = fal
   const benchNote = mine.length ? `Your workbenches (you can read and change files on all of them, in any chat): ${mine.map((b) => `${b.name} (${b.path})`).join('; ')}. This chat's active workbench is ${active.name} (${active.path}): start there and put new files there unless the founder says otherwise.` : '';
   const writs = grantsOf(ctx, id).map((g) => `${g.capability} ${g.scope}`).join('; ') || 'none';
   const env = ctx.interactions.envelope ?? {};
-  return [base, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your writs (access): ${writs}. You have no other access; if you need more, ask for it in the "access" list so the founder can grant it.`,
+  return [base, vorldContext(ctx, m), profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your writs (access): ${writs}. You have no other access; if you need more, ask for it in the "access" list so the founder can grant it.`,
     env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope), voice ? VOICE_LAYER : ''].filter(Boolean).join('\n\n');
 }
 

@@ -45,7 +45,7 @@ export function MemberSettings({ id }: { id: string }) {
   const agents = (vorld?.crew ?? []).filter((m: any) => m.role === 'agent');
   const agentIdx = agents.findIndex((m: any) => m.id === id);
   const fallbackAvatar = `agent_${((agentIdx >= 0 ? agentIdx : 0) % 14) + 1}`;
-  const [f, setF] = useState<any>(() => ({ name: c.name, job: c.job ?? '', function: c.function ?? '', personality: c.personality ?? '', avatar: c.avatar || fallbackAvatar, form: c.look?.form ?? 'creature', brain: { provider: c.brain?.provider ?? 'none', name: c.brain?.name, model: c.brain?.model ?? '' } }));
+  const [f, setF] = useState<any>(() => ({ name: c.name, job: c.job ?? '', function: c.function ?? '', personality: c.personality ?? '', objectives: (c.objectives ?? []).join('\n'), avatar: c.avatar || fallbackAvatar, form: c.look?.form ?? 'creature', brain: { provider: c.brain?.provider ?? 'none', name: c.brain?.name, model: c.brain?.model ?? '' } }));
   const { opts, choices, label, failed, reload } = useBrainChoices(wid);
   const [confirm, dialog] = useConfirm();
   const close = () => setState({ modal: null });
@@ -91,6 +91,7 @@ export function MemberSettings({ id }: { id: string }) {
             <label>Name<input className="field" dir="auto" value={f.name} maxLength={40} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
             <label>Job title<input className="field" dir="auto" value={f.job} maxLength={40} placeholder="e.g. Writer" onChange={(e) => setF({ ...f, job: e.target.value })} /></label>
             {c.role === 'agent' && <label>Job description<textarea className="field" dir="auto" rows={3} value={f.function} maxLength={400} placeholder="What they do for you" onChange={(e) => setF({ ...f, function: e.target.value })} /></label>}
+            {c.role === 'agent' && <label>Objectives<textarea className="field" dir="auto" rows={3} value={f.objectives} maxLength={1100} placeholder={'One per line: what they must achieve, and how you will know (optional)'} onChange={(e) => setF({ ...f, objectives: e.target.value })} /></label>}
             <label>Personality<input className="field" dir="auto" value={f.personality} maxLength={200} placeholder="How they speak (optional)" onChange={(e) => setF({ ...f, personality: e.target.value })} /></label>
             <div className="row">
               <label className="grow">Brain<select className="field" value={brainValue} onChange={(e) => { const [provider, name] = e.target.value.split('#'); setF({ ...f, brain: { provider, name: name || undefined, model: '' } }); }}>

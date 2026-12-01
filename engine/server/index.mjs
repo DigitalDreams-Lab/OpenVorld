@@ -6,12 +6,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor } from './vorld.mjs';
-import { officeArt, deskCells, logoForVorld, brandColors } from './office-art.mjs';
+import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor, cleanProfile, applyProfile, cleanObjectives } from './vorld.mjs';
+import { officeArt, deskCells, logoForVorld, brandColors, saveLogoUpload } from './office-art.mjs';
+import { startDrop, dropState, dropLogo } from './drop.mjs';
+import { webResearch } from './web.mjs';
 import { servicesView, saveServices } from './services.mjs';
 import { voiceConfig, speechToken, transcribe, synthesize, whoAnswers } from './voice.mjs';
 import { mediate, lastLines, ackFor, IDLE_MS } from './mediator.mjs';
-import { speechOf, cleanLanguage } from './voices.mjs';
+import { speechOf, cleanLanguage, cleanGender } from './voices.mjs';
 import { atlasFor, sheetImage, warmArt } from './art.mjs';
 import { gameFor } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage, setQueue, afterInterrupts, QUEUE_MAX } from './threads.mjs';
@@ -67,12 +69,14 @@ function vorldView(ctx) {
   const speech = speechOf(ctx);                       // each member's gender and Gradium voice (voices.mjs); nothing is written
   return {
     mode: ctx.mode,
-    vorld: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', mode: ctx.mode, logo_revision: ctx.doc.logo_file ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
+    vorld: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', mode: ctx.mode, logo_revision: ctx.doc.logo_file ?? '',
+      website: ctx.doc.website ?? '', slogan: ctx.doc.slogan ?? '', mission: ctx.doc.mission ?? '', brief: ctx.doc.brief ?? '', language: cleanLanguage(ctx.doc.language),
+      brand: { colors: ctx.doc.brand?.colors ?? [], voice: ctx.doc.brand?.voice ?? '' }, project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
     profile,
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
       return { id: c.id, role: c.role, order: c.order, name: c.name, job: c.job, function: c.function, personality: ctx.doc.crew.find((m) => m.id === c.id)?.personality ?? '', look: c.look, home: c.home,
-        avatar: c.avatar ?? null, gender: speech[c.id]?.gender ?? null, speech: speech[c.id]?.gradium ?? null,
+        avatar: c.avatar ?? null, gender: speech[c.id]?.gender ?? null, speech: speech[c.id]?.gradium ?? null, intro: c.intro ?? '', objectives: c.objectives ?? [],
         brain: c.brain ?? null, brain_label: b.provider === 'none' ? null : `${b.label}${b.model ? ' · ' + b.model : ''}`, working: working.has(c.id),
         benches: benchesOf(ctx, c.id) };
     }),
@@ -176,8 +180,12 @@ route('GET', '/api/art/:sheet', ({ p, res }) => {
 
 // vorlds
 route('POST', '/api/vorlds', async ({ req }) => {
-  const { id, starters } = createVorld(await body(req));
-  const ctx = vorldCtx(id, { fresh: true });
+  const b = await body(req);
+  const { id, starters } = createVorld(b);
+  let ctx = vorldCtx(id, { fresh: true });
+  // started from a link: the logo found on the site becomes the vorld's logo (the form showed it; a broken one is just left out)
+  const logo = b.drop ? dropLogo(String(b.drop)) : null;
+  if (logo && b.use_logo !== false) { try { const revision = saveLogoUpload(ctx, logo.data); ctx = saveVorld(ctx, (d) => { d.logo_file = revision; }); } catch { /* no logo */ } }
   for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the crew is skipped */ } }
   gameFor(ctx);
   return { id };
@@ -199,6 +207,27 @@ route('GET', '/api/vorlds/:id/logo', async ({ p, res }) => {
   res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
   res.end(logo.bytes);
 });
+// a new logo (the image bytes, Settings > Vorld), or DELETE to go back to none
+route('PUT', '/api/vorlds/:id/logo', async ({ p, req }) => {
+  const ctx = W(p), revision = saveLogoUpload(ctx, (await rawBody(req, 2 * 1024 * 1024 + 1)).toString('base64'));
+  const next = saveVorld(ctx, (d) => { d.logo_file = revision; });
+  vorldChanged(p.id);
+  return vorldView(next);
+});
+route('DELETE', '/api/vorlds/:id/logo', ({ p }) => {
+  const next = saveVorld(W(p), (d) => { delete d.logo_file; });
+  vorldChanged(p.id);
+  return vorldView(next);
+});
+// start from a link (drop.mjs): the job reads the site and drafts a vorld for the new-vorld form; nothing is created
+route('POST', '/api/drop', async ({ req }) => { const b = await body(req); return { id: startDrop(b.website, { home: HOME, packs: allPacks(), mode: b.mode === 'office' ? 'office' : 'village' }) }; });
+route('GET', '/api/drop/:id', ({ p }) => dropState(p.id) ?? fail('that link was read too long ago: drop it again', 404));
+route('GET', '/api/drop/:id/logo', ({ p, res }) => {
+  const logo = dropLogo(p.id);
+  if (!logo) fail('no logo', 404);
+  res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+  res.end(Buffer.from(logo.data, 'base64'));
+});
 route('PUT', '/api/vorlds/:id', async ({ p, req }) => {
   const b = await body(req), ctx = W(p);
   const folder = b.bench_base === undefined ? undefined : b.bench_base ? checkBench(ctx, String(b.bench_base).trim()) : null;
@@ -206,6 +235,7 @@ route('PUT', '/api/vorlds/:id', async ({ p, req }) => {
   const next = saveVorld(ctx, (d) => {
     if (trim(b.name, 60)) d.name = trim(b.name, 60);
     if (b.about !== undefined) d.about = trim(b.about, 400) ?? '';
+    applyProfile(d, cleanProfile(b));
     if (folder !== undefined) { if (folder) d.benches = { base: folder }; else delete d.benches; }
     if (project !== undefined) { if (project) d.project = project; else delete d.project; }
   });
@@ -245,7 +275,9 @@ route('PUT', '/api/vorlds/:id/crew/:mid', async ({ p, req }) => {
   const next = saveVorld(ctx, (d) => {
     const m = d.crew.find((x) => x.id === p.mid);
     if (trim(b.name, 40)) m.name = trim(b.name, 40);
-    for (const [key, n] of [['job', 40], ['function', 400], ['personality', 200]]) if (b[key] !== undefined) { const v = trim(b[key], n); if (v) m[key] = v; else delete m[key]; }
+    for (const [key, n] of [['job', 40], ['function', 400], ['personality', 200], ['intro', 300]]) if (b[key] !== undefined) { const v = trim(b[key], n); if (v) m[key] = v; else delete m[key]; }
+    if (b.objectives !== undefined) { const o = cleanObjectives(b.objectives); if (o.length) m.objectives = o; else delete m.objectives; }
+    if (b.gender !== undefined) { const g = cleanGender(b.gender); if (g) m.gender = g; else delete m.gender; }
     if (b.avatar !== undefined) { const v = trim(b.avatar, 40)?.replace(/^portrait_/, ''); if (v) m.avatar = v; else delete m.avatar; }
     if (m.role === 'companion' && ['robot', 'creature', 'person'].includes(b.form)) m.form = b.form;
     if (b.brain) m.brain = { provider: trim(b.brain.provider, 40) || 'none', ...(trim(b.brain.model, 120) ? { model: trim(b.brain.model, 120) } : {}), ...(trim(b.brain.name, 40) ? { name: trim(b.brain.name, 40) } : {}) };
@@ -416,6 +448,17 @@ function allHands(ctx) {
   return r;
 }
 route('GET', '/api/vorlds/:id/allhands', ({ p }) => { const { party, thread } = allHands(W(p)); return { party: party.id, thread: thread.id, members: party.members }; });
+// The first day: each member's introduction is also written into the all-hands chat (once), as they say it out loud.
+route('POST', '/api/vorlds/:id/allhands/intro', async ({ p, req }) => {
+  const b = await body(req), ctx = W(p), role = String(b.role ?? ''), m = ctx.member(role);
+  if (!m || m.role !== 'agent' || !String(m.intro ?? '').trim()) return { ok: false };
+  const { party, thread } = allHands(ctx);
+  if (!readEvents(ctx, thread.id).some((e) => e.type === 'agent.text' && e.role === role && e.meta?.intro)) {
+    appendEvent(ctx, thread.id, { type: 'agent.text', role, text: String(m.intro).trim(), meta: { intro: true }, steps: [] });
+    emitTo(p.id)({ type: 'thread.event', thread: thread.id, role, kind: 'party', party: party.id, ev: { type: 'intro', role } });
+  }
+  return { ok: true };
+});
 // Everything said out loud goes through the mediator (mediator.mjs): one member (their voice chat of the day), the crew (the all-hands
 // room; nobody walks), or a move. `pinned`: a call started from a member's panel. `near`: who the founder stands next to (the talk button).
 const voiceSessions = new Map();                    // vorld id -> { target, thread, at }: the member the founder is talking with now
@@ -605,6 +648,7 @@ route('POST', '/api/vorlds/:id/browser/:role/:tool', async ({ p, q, req }) => {
   const thread = q.get('thread') ? (() => { try { return getThread(ctx, q.get('thread')); } catch { return null; } })() : null;
   // a site without a writ becomes a writ card in the member's thread right away (the brain is waiting on this call)
   const onRequest = (a) => { if (thread) requestAccess(ctx, thread, p.role, [a], (ev) => emit({ type: 'thread.event', thread: thread.id, role: p.role, kind: thread.kind, party: thread.party, ev })); };
+  if (p.tool === 'web_research') { try { return { ok: true, output: await webResearch(ctx, p.role, await body(req), { onRequest }) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'recall') { try { return { ok: true, output: recall(ctx, p.role, await body(req), thread?.id) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'secret_ask') { try { return { ok: true, output: askSecret(ctx, p.role, await body(req), onRequest) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   try {
