@@ -102,8 +102,9 @@ function createWindow() {
   contents.session.setPermissionRequestHandler((webContents, permission, callback, details) => {
     callback(Boolean(webContents === contents && isAppUrl(details.requestingUrl ?? webContents.getURL(), origin) && isAppPermission(permission, details.mediaTypes)));
   });
+  // the page talks only to OpenVorld's own server, and to Gradium's speech sockets when the founder picked Gradium for voice
   contents.session.webRequest.onHeadersReceived({ urls: [`${origin}/*`] }, (details, callback) => {
-    const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' ${origin.replace('http:', 'ws:')}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'self' blob:`;
+    const policy = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' ${origin.replace('http:', 'ws:')} wss://api.gradium.ai; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'self' blob:`;
     callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } });
   });
   window.once('ready-to-show', () => window?.show());

@@ -23,6 +23,8 @@ import { BrowserModal } from '../ui/BrowserModal';
 import { Toasts } from '../ui/Toasts';
 import { AgentBalloons } from '../ui/AgentBalloons';
 import { lastActivityLine } from '../activity';
+import { VoiceDock } from '../ui/VoiceDock';
+import { canListen, loadVoiceConfig, pttDown, pttUp, stop as stopVoice } from '../voice';
 
 export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -61,8 +63,27 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         if (import.meta.env.DEV) (window as any).__ovGame = game;
       } catch (e: any) { setErr(e.message); }
     })();
-    return () => { dead = true; game?.destroy(true); resetUiTheme(); };
+    return () => { dead = true; game?.destroy(true); resetUiTheme(); stopVoice(); };
   }, [wid]);
+
+  // talking out loud: which speech services are ready (again when Settings closes), and push-to-talk on Space while one hears you
+  useEffect(() => { if (modal === null) void loadVoiceConfig(); }, [wid, modal]);
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => { const el = t as HTMLElement | null; return !!el && (el.isContentEditable || /^(INPUT|SELECT)$/.test(el.tagName) || (el.tagName === 'TEXTAREA' && !(el as HTMLTextAreaElement).readOnly)); };
+    let held = false;
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || !canListen()) return;
+      if (held) { e.preventDefault(); return; }                                       // key repeat while held
+      if (typing(e.target) || getState().modal || document.querySelector('.confirm-bg')) return;
+      e.preventDefault(); held = true;
+      (document.activeElement as HTMLElement | null)?.blur?.();                       // a focused button would also "click" on Space
+      pttDown();
+    };
+    const up = (e: KeyboardEvent) => { if (e.code !== 'Space' || !held) return; e.preventDefault(); held = false; pttUp(); };
+    const lost = () => { if (held) { held = false; pttUp(); } };
+    window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('blur', lost);
+    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('blur', lost); };
+  }, []);
 
   // live events
   useEffect(() => {
@@ -87,6 +108,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         if (getState().vorld?.mode === 'office') { meetings.set(m.thread, m.members); emit('gather', { ids: m.members }); }
         else emit('summon', { ids: m.members });
       }
+      if (m.type === 'party.idle') emit('party-idle', m);                  // the voice loop: the room has finished answering
       if (m.type === 'party.idle') { const ids = meetings.get(m.thread); meetings.delete(m.thread); if (ids?.length) setTimeout(() => emit('meeting-over', { ids }), 3500); }
       if (m.type === 'browser') handleBrowser(m);
       if (m.type === 'profile') setState(s => ({ vorld: s.vorld ? { ...s.vorld, profile: m.profile } : s.vorld }));
@@ -123,6 +145,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {!ready && <div className="loading" role="status" aria-live="polite"><div className="loading-bar" aria-hidden="true" /><span>{vorld?.mode === 'office' ? 'Opening your office…' : 'Opening your vorld…'}</span></div>}
       {vorld && <Hud onExit={onExit} />}
       {vorld && <CrewBar />}
+      {vorld && <VoiceDock />}
       {vorld && <AgentBalloons />}
       {vorld && talkingTo && <MemberPanel key={`${wid}:${talkingTo}`} id={talkingTo} />}
       {vorld && partyId && <PartyPanel key={`${wid}:${partyId}`} id={partyId} hidden={!!talkingTo} />}
@@ -163,6 +186,7 @@ function handleBrowser(m: any) {
 
 const nameOf = (role?: string) => getState().vorld?.crew?.find((c: any) => c.id === role)?.name ?? 'Someone';
 function handleThreadEvent(m: any) {
+  emit('thread-ev', m);                                  // the voice loop listens for the answers
   const { thread, role, ev, kind, party } = m;
   const threadKind = kind ?? ev.thread?.kind;
   const partyId = party ?? ev.thread?.party;

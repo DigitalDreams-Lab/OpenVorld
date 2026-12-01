@@ -60,6 +60,7 @@ export function saveParty(ctx, input, id = null, { starter = false } = {}) {
 }
 export function deleteParty(ctx, id) {
   const p = getParty(ctx, id);
+  if (p.all_hands) bad('the all-hands room stays: it is where the whole crew talks with you');
   if (partyChats(ctx, p.id).some((t) => partyBusy(t.id))) bad('this party is busy; stop it first', 409);
   fs.rmSync(fileOf(ctx, id), { force: true });
   return { ok: true };
@@ -169,7 +170,7 @@ export function roomPrompt(ctx, party, tid, role) {
  * The founder writes in a party chat: the room takes turns until the job is done (or someone needs the founder).
  * Resolves when the room goes quiet. `files` are given to the first speaker.
  */
-export async function runParty(ctx, tid, text, files, emit) {
+export async function runParty(ctx, tid, text, files, emit, { voice = false, speakers = null } = {}) {
   const thread = getThread(ctx, tid);
   if (thread.kind !== 'party') bad('not a party chat');
   const party = getParty(ctx, thread.party);
@@ -182,7 +183,7 @@ export async function runParty(ctx, tid, text, files, emit) {
   const game = gameFor(ctx), notes = [];
   game.event('chat.sent').xp('chat_message', notes);
   const n0 = game.check(notes); if (n0.length) emit({ type: 'game', notes: n0, state: game.snapshot() });
-  await chain(ctx, tid, party, members, founderSpeakers(ctx, msg, members), files, emit);
+  await chain(ctx, tid, party, members, speakers?.length ? speakers.filter((m) => members.includes(m)) : founderSpeakers(ctx, msg, members), files, emit, voice);
 }
 
 /** The founder answered a writ of a member in the room: that member carries on. */
@@ -195,22 +196,23 @@ export async function resumeParty(ctx, tid, role, emit) {
   await chain(ctx, tid, party, members, [role, ...waiting], [], emit);
 }
 
-async function chain(ctx, tid, party, members, first, files, emit) {
+async function chain(ctx, tid, party, members, first, files, emit, voice = false) {
   chains.add(tid); stopped.delete(tid);
-  const { max_turns: cap } = cfg(ctx);
   const spoke = new Set();
   const queue = [first].flat().filter(Boolean), asked = new Set(queue);   // asked: the founder's own picks, who also get the attached files
+  // out loud the room does not wander: each one asked speaks once, plus at most two answers to an @mention between members
+  const cap = voice ? queue.length + 2 : cfg(ctx).max_turns;
   let turns = 0, paused = false, limit = false, ok = true;
   // A conversation brings the party to the founder. Keep them there between replies instead of
   // replacing each member's movement queue with a trip to the hall and another trip home.
-  emit({ type: 'party.gather', thread: tid, party: party.id, members });
+  if (!voice) emit({ type: 'party.gather', thread: tid, party: party.id, members });   // out loud, the crew stays where it is unless the founder asks them to move
   try {
     while (queue.length && !stopped.has(tid)) {
       const speaker = queue.shift();
       if (turns >= cap) { limit = true; break; }
       turns++;
       updateThread(ctx, tid, { speaker, queue: [...queue] });
-      const r = await runTurn(ctx, tid, '', emit, asked.delete(speaker) ? files : [], { fromFounder: false, role: speaker, prompt: roomPrompt(ctx, party, tid, speaker), record: false })
+      const r = await runTurn(ctx, tid, '', emit, asked.delete(speaker) ? files : [], { fromFounder: false, role: speaker, prompt: roomPrompt(ctx, party, tid, speaker), record: false, voice })
         .catch((e) => ({ ok: false, error: e.message }));
       if (!r.ok) { ok = false; break; }
       spoke.add(speaker);
@@ -223,7 +225,7 @@ async function chain(ctx, tid, party, members, first, files, emit) {
     chains.delete(tid);
     const wasStopped = stopped.delete(tid);
     try { updateThread(ctx, tid, { speaker: null, state: 'waiting', queue: paused ? queue : [] }); } catch { /* the chat was deleted */ }
-    if (limit) appendEvent(ctx, tid, { type: 'party.paused', turns, text: `The party paused after ${turns} turns. Say "continue" to let it carry on.` });
+    if (limit && !voice) appendEvent(ctx, tid, { type: 'party.paused', turns, text: `The party paused after ${turns} turns. Say "continue" to let it carry on.` });
     if (ok && !paused && !limit && !wasStopped && spoke.size) {
       const game = gameFor(ctx), notes = [];
       game.event('party.job_done').xp('party_done', notes);
@@ -232,4 +234,21 @@ async function chain(ctx, tid, party, members, first, files, emit) {
     }
     emit({ type: 'party.idle', thread: tid });
   }
+}
+
+
+// ---------- all hands ----------
+/**
+ * The room where the whole crew is, kept for the vorld's lifetime: everything said to the crew out loud lands here, and every answer
+ * too. Made the first time it is needed; members who joined since are added. Returns { party, thread }.
+ */
+export function ensureAllHands(ctx) {
+  const agents = ctx.crew.filter((c) => c.role === 'agent').map((c) => c.id);
+  if (!agents.length) bad('the crew has no agents yet');
+  let party = listParties(ctx).find((p) => p.all_hands);
+  if (!party) party = write(ctx, { id: crypto.randomUUID(), created_at: new Date().toISOString(), name: 'All hands', goal: 'The whole crew in one room: talk to everyone here, and only the right person answers.', members: agents, all_hands: true });
+  else if (agents.some((m) => !party.members.includes(m)) || party.members.some((m) => !agents.includes(m))) party = write(ctx, { ...party, members: agents });
+  ensureShared(ctx, party.id);
+  const thread = partyChats(ctx, party.id)[0] ?? createPartyChat(ctx, party.id, 'All hands');
+  return { party, thread };
 }

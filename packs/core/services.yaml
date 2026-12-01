@@ -59,7 +59,7 @@ providers:
       base_url: { label: Address, default: "http://localhost:8000/v1" }
       stt_model: { label: Model, default: "Systran/faster-whisper-small", slots: [listen] }
       tts_model: { label: Model, default: "speaches-ai/Kokoro-82M-v1.0-ONNX", slots: [speak] }
-      voice: { label: Voice, default: "af_heart", slots: [speak] }
+      voice: { label: "Voice (auto: one per member)", default: "auto", slots: [speak] }
   firecrawl:
     label: Firecrawl
     note: Open source. Use their cloud with a key, or run it yourself and give its address.

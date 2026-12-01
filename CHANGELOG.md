@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.24.0 - 2026-12-01
+
+- Talk out loud in a village or an office: hold Space or press the microphone, a name or standing next to someone picks who answers, the crew answers in their own voices and moves when asked; Gradium, an open-source speech server or the system voices
+
 ## 0.23.0 - 2026-12-01
 
 - Voice and web: pick who hears you, who speaks for the crew, who reads and searches the web, and a quick model, from hosted or open-source choices, when founding a vorld or in Settings; and give one brain to the whole crew from Settings

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type DragEvent } from 'react';
 import { api, uploadFile } from '../api';
-import { setState } from '../store';
+import { memberOf, setState } from '../store';
+import { stop as hangUp, toggleMute, useVoice } from '../voice';
+import { MicOff, MicOn } from './VoiceDock';
 import { effectiveMode, mainAction, sendModeOf, type SendMode } from './sendKeys';
 import { fileSize, type Attachment } from './MessageFiles';
 import { activeMention, mentionSuggestions, type MentionMember } from './mentions';
@@ -60,6 +62,10 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
   const input=useRef<HTMLInputElement>(null);
   const textarea=useRef<HTMLTextAreaElement>(null), listId=useId();
   const [caret,setCaret]=useState(0),[selected,setSelected]=useState(0),[dismissed,setDismissed]=useState(false);
+  // a call is on: what you say appears in this box as you speak (and is sent when you stop); the chat itself shows the answers
+  const voice=useVoice(), calling=voice.mode!=='off';
+  const partner=voice.target?memberOf(voice.target)?.name:null;
+  const status=voice.error?voice.error:voice.holding?'Listening… let go of Space to send':voice.ptt&&voice.muted&&voice.phase==='listening'?'Muted: hold Space to talk':voice.muted?'Microphone muted: unmute to talk':voice.phase==='listening'?'Listening… just talk, or hold Space':voice.phase==='thinking'?'Thinking…':voice.phase==='speaking'?'Speaking… (hold Space to interrupt)':'Starting the microphone…';
   const mention=activeMention(draft.text,caret);
   const suggestions=mention&&!dismissed?mentionSuggestions(mentionMembers,mention.query):[];
   const active=Math.min(selected,Math.max(0,suggestions.length-1));
@@ -71,6 +77,15 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
     requestAnimationFrame(()=>{textarea.current?.focus();textarea.current?.setSelectionRange(prefix.length,prefix.length);});
   };
   const hasContent=!!draft.text.trim()||draft.files.length>0;
+  if(calling)return <div className="composer calling">
+    <div className="composer-input"><textarea dir="auto" aria-label="What you are saying" readOnly rows={2} value={voice.phase==='listening'||voice.phase==='starting'?voice.heard:''} placeholder={voice.phase==='thinking'?'Thinking…':voice.phase==='speaking'?'Speaking…':'Listening…'}/></div>
+    <div className="composer-actions">
+      <button type="button" className={`btn small ${voice.muted?'on-mute':''}`} title={voice.muted?'Unmute the microphone':'Mute the microphone'} aria-pressed={voice.muted} onClick={toggleMute}>{voice.muted?<MicOff/>:<MicOn/>}{voice.muted?'Unmute':'Mute'}</button>
+      <button type="button" className="btn small hangup" onClick={hangUp}>Hang up</button>
+    </div>
+    <div className="composer-hint voice-status"><b>{partner?`Talking with ${partner}`:'All hands'}</b> · {status}</div>
+    {children}
+  </div>;
   return <div className="composer">
     {queued}
     {draft.files.length>0&&<div className="pending-files" aria-label="Files to send">{draft.files.map(f=><div className="pending-file" key={f.id}>

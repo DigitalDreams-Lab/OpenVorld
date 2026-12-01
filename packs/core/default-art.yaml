@@ -26,24 +26,25 @@ characters:
   # (standing neutral: frame 1 is the standing-still pose). The character stands on the bottom edge of its cell, centred.
   # For the companion the four frames are a wing-flap cycle. `for` says who uses the row: the founder, the companion, or
   # `agent`: the agent rows are given to the crew's agents in order (the 1st agent gets the 1st agent row, and so on; every
-  # agent is the same kind of character, each row is just another face).
+  # agent is the same kind of character, each row is just another face). `gender` says how the row is drawn, so a crew member
+  # wearing it gets a voice that fits.
   rows:
     - { id: founder,      for: founder,      note: "the player: always the first row" }
-    - { id: companion,    for: companion,    note: "the guide / pet: a small creature, robot or person" }
-    - { id: agent_1,       for: agent }
-    - { id: agent_2,       for: agent }
-    - { id: agent_3,       for: agent }
-    - { id: agent_4,       for: agent }
-    - { id: agent_5,       for: agent }
-    - { id: agent_6,       for: agent }
-    - { id: agent_7,       for: agent }
-    - { id: agent_8,       for: agent }
-    - { id: agent_9,       for: agent }
-    - { id: agent_10,      for: agent }
-    - { id: agent_11,      for: agent }
-    - { id: agent_12,      for: agent }
-    - { id: agent_13,      for: agent }
-    - { id: agent_14,      for: agent }
+    - { id: companion,    for: companion, gender: female,    note: "the guide / pet: a small creature, robot or person (the secretary in an office)" }
+    - { id: agent_1,       for: agent, gender: male }
+    - { id: agent_2,       for: agent, gender: female }
+    - { id: agent_3,       for: agent, gender: male }
+    - { id: agent_4,       for: agent, gender: female }
+    - { id: agent_5,       for: agent, gender: female }
+    - { id: agent_6,       for: agent, gender: female }
+    - { id: agent_7,       for: agent, gender: male }
+    - { id: agent_8,       for: agent, gender: female }
+    - { id: agent_9,       for: agent, gender: female }
+    - { id: agent_10,      for: agent, gender: male }
+    - { id: agent_11,      for: agent, gender: male }
+    - { id: agent_12,      for: agent, gender: female }
+    - { id: agent_13,      for: agent, gender: female }
+    - { id: agent_14,      for: agent, gender: female }
 
 
 # Office mode (defaults.yaml > modes): the same character rows drawn in office clothes (the companion row is the secretary,
