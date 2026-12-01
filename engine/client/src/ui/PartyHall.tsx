@@ -7,13 +7,15 @@ import { emit, setState, toast, useStore } from '../store';
 import { play } from '../audio/sfx';
 import { Portrait } from './Portrait';
 import { useConfirm } from './ConfirmDialog';
+import { openAllHandsRoom } from './allHands';
 
 const close = () => setState({ modal: null, partyEdit: null });
 
 export function PartyHall() {
   const vorld = useStore((s) => s.vorld);
   const edit = useStore((s) => s.partyEdit);
-  const parties: any[] = vorld.parties ?? [];
+  const parties: any[] = (vorld.parties ?? []).filter((p: any) => !p.all_hands);       // parties only: the all-hands room has its own row
+  const agents = (vorld.crew ?? []).some((c: any) => c.role === 'agent');
   const open = (id: string) => { play('ui.open'); setState({ modal: null, partyEdit: null, talkingTo: null, partyId: id }); };
   const editing = edit === null ? null : edit === '' ? {} : parties.find((p) => p.id === edit) ?? null;
   return (
@@ -32,6 +34,13 @@ export function PartyHall() {
             <>
               <p className="muted">A party is a group of crew members with a goal, working together in one shared chat. Write in the chat and they join you, answer and hand work to each other until the job is done.</p>
               <div className="party-list">
+                {agents && <div className="party-item all-hands">
+                  <button type="button" className="party-open" aria-label="Open the all-hands chat" onClick={() => void openAllHandsRoom()}>
+                    <span className="party-title">All hands</span>
+                    <span className="party-goal muted">The whole crew in one chat. What you say to everyone out loud lands here.</span>
+                  </button>
+                  <div className="row party-item-actions"><button className="btn small primary" onClick={() => void openAllHandsRoom()}>Open chat</button></div>
+                </div>}
                 {parties.length === 0 && <p className="empty">No parties yet. Form one: give it a name, a goal and the members.</p>}
                 {parties.map((p) => (
                   <div key={p.id} className="party-item">

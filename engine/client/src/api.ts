@@ -31,6 +31,19 @@ async function authenticatedFetch(url: string, options: RequestInit = {}) {
 }
 
 /** A default sprite sheet image (packs/core/art/default/<name>.png, or a pack that replaces it). */
+/** Speech to text on the speech server the founder picked: a WAV recording in, the words out. */
+export async function transcribeAudio(wav: Blob, language = 'en'): Promise<string> {
+  const res = await authenticatedFetch(`/api/voice/transcribe?language=${encodeURIComponent(language)}`, { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: wav });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
+  return String(data.text ?? '');
+}
+/** Text to speech on the speech server the founder picked: the audio of one sentence, in a crew member's voice. */
+export async function speechAudio(text: string, who: string, gender: string | null): Promise<ArrayBuffer> {
+  const res = await authenticatedFetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, who, gender }) });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error ?? `HTTP ${res.status}`); }
+  return res.arrayBuffer();
+}
 /** Office mode: the painted office, the desks or the chairs of a vorld, graded toward its brand colors. */
 export async function officeImage(vorld: string, asset: 'office' | 'desks' | 'chairs') {
   const res = await authenticatedFetch(`/api/vorlds/${encodeURIComponent(vorld)}/office/${asset}`);

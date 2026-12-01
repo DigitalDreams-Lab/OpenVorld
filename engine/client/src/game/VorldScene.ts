@@ -13,6 +13,7 @@ import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
 import { SolidIndex } from './solids';
 import { companionPosition } from './companion-position';
 import { BODY_FONT } from '../theme';
+import { canListen } from '../voice';
 const bodyFont = () => BODY_FONT;
 
 const T = 16;                 // tile size in texture pixels
@@ -130,7 +131,7 @@ export class VorldScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE', false) as any;
     kb.on('keydown-E', () => this.talkNear());
-    kb.on('keydown-SPACE', () => this.talkNear());
+    kb.on('keydown-SPACE', () => { if (!canListen()) this.talkNear(); });      // with voice set up, Space is push-to-talk (Game.tsx); E still opens a chat
 
     // click/tap to walk (ignored when the click hit a member, the bee or a building)
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
