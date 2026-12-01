@@ -58,7 +58,7 @@ Open HTML reports, images, Markdown, tables, and other supported files directly 
 
 ## Bring your own brain. Keep your own files.
 
-Use installed agent tools such as **Claude Code** or **Codex**, or connect an **OpenAI-compatible API** such as OpenRouter, OpenAI, Ollama, or LM Studio. Using another agent? Press **Copy integration prompt** and paste it into your agent: it adds itself. Each crew member can use a different provider. A member with no brain uses a short scripted reply, so you can explore before connecting a model.
+Use installed agent tools such as **Claude Code** or **Codex**, or connect an **OpenAI-compatible API** such as OpenRouter, OpenAI, Ollama, or LM Studio. Using another agent? Press **Copy integration prompt** and paste it into your agent: it adds itself. Each crew member can use a different provider. A member with no brain uses a short scripted reply, so you can explore before connecting a model. If Claude Code is signed out, the chat shows **Sign in to Claude**: it runs Claude Code's own sign-in (your browser opens Anthropic's page), so OpenVorld never sees a password or token.
 
 Your vorld has one shared project folder and private workbenches for each member. Each member also has a private house and vault for credentials and saved sign-ins, and a memory that carries what matters from one chat to the next. Browser work uses a separate member profile and requires Chrome or Edge.
 

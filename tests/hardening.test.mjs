@@ -1,4 +1,4 @@
-// Fixes that came over from TeamDrop: honest answers, ids that can never be paths, "allow once" given during a turn kept for the
+// Hardening: honest answers, ids that can never be paths, "allow once" given during a turn kept for the
 // next one, safe headers, deleting a vorld for good, and an Antigravity hiccup retried instead of shown.
 import test from 'node:test';
 import assert from 'node:assert/strict';
