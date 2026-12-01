@@ -16,6 +16,7 @@ import { companionPosition } from './companion-position';
 import { decay, freshNeeds, nextActivity, timeGreetings, type Needs } from './sim';
 import { feedOf, paintScreen, viewFor, type BrowserView, type ScreenFeed } from './screens';
 import { BODY_FONT } from '../theme';
+import { canListen } from '../voice';
 import { officeImage, vorldLogo } from '../api';
 const bodyFont = () => BODY_FONT;
 
@@ -202,7 +203,7 @@ export class OfficeScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE', false) as any;
     kb.on('keydown-E', () => this.talkNear());
-    kb.on('keydown-SPACE', () => this.talkNear());
+    kb.on('keydown-SPACE', () => { if (!canListen()) this.talkNear(); });      // with voice set up, Space is push-to-talk (Game.tsx); E still opens a chat
 
     // click/tap to walk (ignored when the click hit a member, the helper or a building)
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {

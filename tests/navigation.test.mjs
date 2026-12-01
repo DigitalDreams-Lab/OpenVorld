@@ -22,11 +22,12 @@ const stub = stubModule(`
   export const setBuilding = value => { building = value; };
   export const makeBuilding = () => building, makeMember = () => {}, makePillar = () => {}, makeWorldArt = () => {};
   export const companionOf = () => {}, generatedRevision = () => {}, movementDirection = () => {};
+  export const canListen = () => false;
 `);
 const { setBuilding } = await import(stub);
 const { VorldScene } = await clientModule('engine/client/src/game/VorldScene.ts', {
   phaser: stub, './commands': stub, '../store': stub, '../audio/sfx': stub,
-  './pixels': stub, './sprites': stub, '../theme': stub, './geometry': geometry, './navigation': navigation, './solids': solids, './companion-position': companion,
+  './pixels': stub, './sprites': stub, '../theme': stub, '../voice': stub, './geometry': geometry, './navigation': navigation, './solids': solids, './companion-position': companion,
 });
 
 function sceneWithHouse() {
