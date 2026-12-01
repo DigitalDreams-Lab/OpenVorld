@@ -12,6 +12,7 @@ import { AddYourBrain } from './AddYourBrain';
 import { ServicesForm, useServices } from './Services';
 import { useBrainChoices } from './MemberSettings';
 import { LogoField, ProfileFields, profileOf } from './VorldProfile';
+import { useConfirm } from './ConfirmDialog';
 
 /** The same test as the server's: a variable name is SHOUTED; anything else in the key box is a key (and is masked). */
 const looksLikeEnvName = (s: string) => /^[A-Z_][A-Z0-9_]{1,63}$/.test(String(s).trim());
@@ -98,6 +99,8 @@ export function Settings() {
         <label className="form-row"><span>Effects</span><input type="range" min={0} max={1} step={0.05} defaultValue={0.8} onChange={(e) => { setSfxVolume(Number(e.target.value)); play('ui.click'); }} /></label>
         <h3>Notifications</h3>
         <NotifySettings />
+        <h3>Delete this vorld</h3>
+        <DeleteVorld />
         <div className="settings-about"><p className="muted small">Saved on this computer in <code>{s.storage.vorld}</code></p><button className="link" onClick={openAbout}>About OpenVorld</button></div>
         <div className="row end"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button></div>
       </div>
@@ -220,6 +223,34 @@ function NotifySettings() {
       <label className="check"><input type="checkbox" checked={prefs.desktop} onChange={(e) => set({ desktop: e.target.checked })} /> Show a desktop notification when OpenVorld is in the background</label>
       <p className="muted small">The crew's work itself (tool calls, typing) is silent. A notification means someone is waiting for your answer, or a job ended while you were away.</p>
       <div className="row"><button className="btn small" onClick={() => void sendTest()}>Send a test</button></div>
+    </>
+  );
+}
+
+/** Delete the vorld for good: its crew, chats, memory, vaults and sign-ins go. The folders it worked on are yours and stay. */
+function DeleteVorld() {
+  const wid = useStore((s) => s.vorldId)!, name = useStore((s) => s.vorld.vorld.name) as string;
+  const [ask, dialog] = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    let typed = '';
+    const yes = await ask({ title: `Delete ${name} for good?`, danger: true, ok: 'Delete the vorld',
+      body: 'This deletes the crew, every chat, their memory, saved secrets and sign-ins. It cannot be undone. The project folder and other folders on this computer that the crew worked on are not touched.',
+      input: { label: `Type "${name}" to confirm`, max: 120 }, onText: (t) => { typed = t; } });
+    if (!yes) return;
+    if (typed.trim() !== name.trim()) { toast({ kind: 'error', title: 'The name did not match: nothing was deleted' }); return; }
+    setBusy(true);
+    try {
+      await api(`/vorlds/${wid}`, { method: 'DELETE', body: { confirm: typed } });
+      try { localStorage.removeItem('ov.lastVorld'); sessionStorage.setItem('ov.atTitle', '1'); } catch { /* storage unavailable */ }
+      location.reload();
+    } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); setBusy(false); }
+  };
+  return (
+    <>
+      <p className="muted small">Delete everything OpenVorld keeps for this vorld. Your own folders stay.</p>
+      <div className="row"><button type="button" className="btn small danger" disabled={busy} onClick={() => void go()}>{busy ? 'Deleting…' : 'Delete this vorld…'}</button></div>
+      {dialog}
     </>
   );
 }
