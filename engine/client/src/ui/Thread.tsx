@@ -11,6 +11,7 @@ import { BenchLine } from './BenchLine';
 import { QueuedMessages } from './QueuedMessages';
 import { EVERYONE, asksEveryone } from './mentions';
 import { nearEnd } from './scroll';
+import { ClaudeSignIn, claudeSignedOut } from './ClaudeSignIn';
 
 /** Saved events of a thread, refetched when a turn ends (threadsVersion) or when `key` changes. */
 export function useThreadEvents(wid: string, tid: string | null) {
@@ -52,6 +53,8 @@ export function ThreadView({ wid, tid, canSend = true, placeholder }: { wid: str
   }, [events.length, live?.steps]);
   const lastAgent = useMemo(() => [...events].reverse().find((e: any) => e.type === 'agent.text'), [events]);
   const answered = useMemo(() => new Map<string, any>(events.filter((e: any) => e.type === 'writ.answered').map((e: any) => [e.id, e])), [events]);
+  // Claude Code signed out: a sign-in button under the latest such error only
+  const lastSignedOut = events.reduce((at: number, e: any, i: number) => (e.type === 'turn.error' && !e.stopped && claudeSignedOut(e.message) ? i : at), -1);
   if (error) return <div className="empty" role="alert">Could not load this chat: {error}</div>;
   if (!data) return <div className="empty">Loading…</div>;
   return (
@@ -63,12 +66,12 @@ export function ThreadView({ wid, tid, canSend = true, placeholder }: { wid: str
           if (e.type === 'agent.text') return <AgentTurn key={i} role={e.role ?? thread.role} steps={e.steps} text={e.text} mood={e.meta?.mood} did={e.meta?.did} noted={e.meta?.noted} thread={tid} {...(party ? { speaker: speakerName(e.role), job: memberOf(e.role)?.job, mentions: names } : {})} />;
           if (e.type === 'writ.request') return <WritCard key={e.id} ask={e} answered={answered.get(e.id)} wid={wid} thread={tid} who={speakerName(e.role)} />;
           if (e.type === 'turn.error' && e.stopped) return <div key={i} className="log stopped">■ <bdi>Stopped</bdi></div>;
-          if (e.type === 'turn.error') return <div key={i} className="log err">✖ <bdi>{e.message}</bdi></div>;
+          if (e.type === 'turn.error') return <div key={i}><div className="log err">✖ <bdi>{e.message}</bdi></div>{i === lastSignedOut && <ClaudeSignIn />}</div>;
           if (e.type === 'party.paused') return <div key={i} className="log">⏸ <bdi>{e.text}</bdi></div>;
           return null;
         })}
         {working && <AgentTurn role={live.role ?? thread.role} steps={live.steps} live thread={tid} {...(party ? { speaker: speakerName(live.role), job: memberOf(live.role)?.job, mentions: names } : {})} />}
-        {live?.error && !working && !events.some((e: any) => e.type === 'turn.error' && e.message === live.error) && <div className="log err">✖ <bdi>{live.error}</bdi></div>}      {/* the saved copy of the same error is already shown above */}
+        {live?.error && !working && !events.some((e: any) => e.type === 'turn.error' && e.message === live.error) && <><div className="log err">✖ <bdi>{live.error}</bdi></div>{claudeSignedOut(live.error) && <ClaudeSignIn />}</>}      {/* the saved copy of the same error is already shown above */}
         <div ref={end} />
       </div>
       {canSend && !working && lastAgent?.meta?.options?.length > 0 && (

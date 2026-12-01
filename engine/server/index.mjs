@@ -19,6 +19,7 @@ import { gameFor, forgetGame } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage, setQueue, afterInterrupts, QUEUE_MAX } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openWrits } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
+import { claudeAuthStatus, startClaudeLogin, sendClaudeLoginCode, claudeLoginState } from './agents/claude-auth.mjs';
 import { listParties, getParty, saveParty, deleteParty, removeFromParties, ensureAllHands, partyChats, createPartyChat, runParty, resumeParty, stopParty, stopAllParties, partyBusy } from './parties.mjs';
 import { adoptLegacyKeys, cleanProviders, hasKey, keyFor, looksLikeEnvName } from './keys.mjs';
 import { saveAttachmentStream, saveAttachment, publicFiles, getAttachment, resolveAttachments, replyFile, allowReplyFile, addReferences } from './attachments.mjs';
@@ -155,6 +156,10 @@ route('GET', '/api/boot', () => {
   };
 });
 route('POST', '/api/detect', () => detected(true));
+// Claude Code signed out: the chat's "Sign in to Claude" button (agents/claude-auth.mjs runs the CLI's own sign-in; no password or token passes here)
+route('GET', '/api/brains/claude/auth', async () => ({ ...(await claudeAuthStatus()), login: claudeLoginState() }));
+route('POST', '/api/brains/claude/login', () => startClaudeLogin());
+route('POST', '/api/brains/claude/login/code', async ({ req }) => { const b = await body(req); if (!sendClaudeLoginCode(b.code)) fail('no sign-in is waiting for a code', 409); return claudeLoginState(); });
 // services (services.mjs): speech, voices, reading and searching the web, the quick model. One choice per data folder.
 route('GET', '/api/services', () => servicesView(HOME, allPacks()));
 // talking out loud (voice.mjs): which speech services are ready, a Gradium socket token, and the OpenAI-compatible speech calls
