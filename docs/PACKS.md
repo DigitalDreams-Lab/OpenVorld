@@ -75,6 +75,8 @@ buildings: { party_hall: Mission Hall }
 level_titles: [Cadet, Pilot, Navigator, Commander]
 ```
 
+A theme also names the four **areas** every map has, so the crew and you can mean the same place in either mode: `home` (where a member works), `meeting` (where a party gathers), `lounge` (where members take a break) and `entrance` (where the founder comes in). The default theme names them for a village (house, Party Hall, plaza, plaza); `id: office` (`packs/core/theme-office.yaml`) extends it for office mode (desk, Meeting Room, lounge, reception) and makes the companion a secretary. `defaults.yaml > modes` says which theme each mode starts with, and `commands.yaml > modes.office` gives the crew the office's places and things to use.
+
 ## Brains (`kind: providers`)
 
 This pack lists the brains a member can use. `claude-code` and `codex` run as headless CLIs. `openai-compatible` covers any HTTP API that speaks the OpenAI chat format; you add endpoints in Settings. An endpoint's key is either the name of an environment variable (read when used, nothing stored) or the key itself, pasted in Settings: that one is kept on this computer in `<vorld>/provider-keys.json` (owner-only), and never goes into `vorld.yaml`, a chat, an error message or the browser. `+ openai-compatible` adds an endpoint for any address. To add a preset:

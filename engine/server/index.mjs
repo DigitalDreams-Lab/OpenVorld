@@ -6,7 +6,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage } from './vorld.mjs';
+import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor } from './vorld.mjs';
+import { officeArt, deskCells, logoForVorld, brandColors } from './office-art.mjs';
 import { atlasFor, sheetImage, warmArt } from './art.mjs';
 import { gameFor } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage, setQueue, afterInterrupts, QUEUE_MAX } from './threads.mjs';
@@ -54,7 +55,8 @@ function vorldView(ctx) {
   const scenery = k.scenery?.scenery ?? {};
   const profile = readProfile(HOME);
   return {
-    vorld: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
+    mode: ctx.mode,
+    vorld: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', mode: ctx.mode, logo_revision: ctx.doc.logo_file ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
     profile,
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
@@ -63,12 +65,13 @@ function vorldView(ctx) {
         brain: c.brain ?? null, brain_label: b.provider === 'none' ? null : `${b.label}${b.model ? ' · ' + b.model : ''}`, working: working.has(c.id),
         benches: benchesOf(ctx, c.id) };
     }),
-    theme: { palette: ctx.theme.palette ?? {}, buildings: ctx.theme.buildings ?? {}, strings: ctx.theme.strings ?? {} },
+    theme: { palette: ctx.theme.palette ?? {}, buildings: ctx.theme.buildings ?? {}, strings: ctx.theme.strings ?? {}, areas: ctx.theme.areas ?? {}, hint: ctx.theme.hint ?? '', private_place: ctx.theme.private_place ?? 'house' },
     interactions: { reactions: ctx.interactions.reactions ?? {}, chat: ctx.interactions.agent?.chat ?? {} },
     permissions: { answers: k.permissions?.permissions?.answers ?? [], capabilities: Object.fromEntries(Object.entries(k.permissions?.permissions?.capabilities ?? {}).map(([id, c]) => [id, { label: c.label ?? id, risk: c.risk ?? 'medium', seal: c.seal ?? null }])) },
     benches: { base: benchBase(ctx).path, custom: benchBase(ctx).custom },
     parties: listParties(ctx),
     scenery: ctx.scenery(),
+    ...(ctx.mode === 'office' ? { office: { brand: brandColors(ctx.doc.brand?.colors), cells: deskCells() } } : {}),
     art: { scenery, creatures: k.default_art?.default_art?.creatures ?? {}, house_sprites: k.default_art?.default_art?.illustrated_houses ?? [], atlas: atlasFor(ctx), agent_avatars: (k.default_art?.default_art?.characters?.rows ?? []).filter((r) => r.for === 'agent').map((r) => r.id) },
     deeds: game.deedList().map(({ id, name, desc, hint, xp, icon, hidden }) => ({ id, name, desc, hint, xp, icon, hidden: !!hidden })),
     state: game.snapshot(),
@@ -127,6 +130,7 @@ route('GET', '/api/boot', () => {
     version: VERSION, home: HOME, profile: readProfile(HOME), vorlds: listVorlds(), detected: detected(),
     templates: Object.values(k.template ?? {}).sort((a, b) => (a.order ?? 9) - (b.order ?? 9)).map((t) => ({ id: t.id, label: t.label, description: t.description, crew: t.crew ?? [], parties: (t.parties ?? []).map((p) => p.name) })),
     theme: { palette: theme.palette ?? {}, companion: theme.companion ?? {}, agent_names: theme.agent_names ?? [] },
+    modes: modesFor(allPacks()),
     creatures: k.default_art?.default_art?.creatures ?? {},
     agent_avatars: (k.default_art?.default_art?.characters?.rows ?? []).filter((r) => r.for === 'agent').map((r) => r.id),
   };
@@ -155,6 +159,22 @@ route('POST', '/api/vorlds', async ({ req }) => {
   return { id };
 });
 route('GET', '/api/vorlds/:id/vorld', ({ p }) => vorldView(W(p)));
+// office mode: the painted office, the desks and the chairs, graded toward the vorld's brand colors (office-art.mjs)
+route('GET', '/api/vorlds/:id/office/:asset', ({ p, res }) => {
+  const ctx = W(p);
+  if (ctx.mode !== 'office') fail('this vorld is not an office', 404);
+  const png = officeArt(String(p.asset).replace(/\.png$/, ''), ctx.doc.brand?.colors ?? [], { home: HOME });
+  if (!png) fail('unknown office art', 404);
+  res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  res.end(png);
+});
+// the vorld's logo (the lobby wall and the desk screens of an office), when it has one
+route('GET', '/api/vorlds/:id/logo', async ({ p, res }) => {
+  const logo = await logoForVorld(W(p));
+  if (!logo) fail('no logo', 404);
+  res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+  res.end(logo.bytes);
+});
 route('PUT', '/api/vorlds/:id', async ({ p, req }) => {
   const b = await body(req), ctx = W(p);
   const folder = b.bench_base === undefined ? undefined : b.bench_base ? checkBench(ctx, String(b.bench_base).trim()) : null;

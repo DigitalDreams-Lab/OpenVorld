@@ -8,6 +8,7 @@ import spawn from 'cross-spawn';
 import YAML from 'yaml';
 import { loadPacks, packRoots, homeDir, readYaml, REPO, resolveTheme } from '../../tools/lib/packs.mjs';
 import { planScenery, newSeed } from '../../tools/lib/scenery.mjs';
+import { officePlan } from './office.mjs';
 import { addCliDirs } from '../../tools/lib/cli-path.mjs';
 import { checkProject } from './benches.mjs';
 import { DATA_SCHEMA, isNewer, migrateDoc, newerMessage, schemaOf } from './schema.mjs';
@@ -20,6 +21,17 @@ export const allPacks = () => loadPacks(packRoots(HOME));
 
 const bad = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+/** How a vorld is shown (defaults.yaml > modes): 'village' (the default, also for every vorld made before modes) or 'office'. */
+export const MODES = ['village', 'office'];
+export const modeOf = (doc) => (doc?.mode === 'office' ? 'office' : 'village');
+/** The modes a new vorld can pick, with their words, for the onboarding form. */
+export function modesFor(packs = allPacks()) {
+  const defs = packs.byKind.defaults?.defaults?.modes ?? {};
+  return MODES.map((id) => {
+    const d = defs[id] ?? {}, theme = resolveTheme(packs.byKind, d.theme ?? 'default') ?? resolveTheme(packs.byKind, 'default') ?? {};
+    return { id, label: d.label ?? id, description: d.description ?? '', theme: { id: theme.id ?? 'default', companion: theme.companion ?? {}, agent_names: theme.agent_names ?? [], areas: theme.areas ?? {}, private_place: theme.private_place ?? 'house' } };
+  });
+}
 export const slug = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
 // ---------- providers on this machine ----------
@@ -54,7 +66,7 @@ export function listVorlds() {
   if (!fs.existsSync(vorldsDir())) return [];
   return fs.readdirSync(vorldsDir()).filter((id) => fs.existsSync(path.join(vorldsDir(), id, 'vorld.yaml'))).map((id) => {
     const w = readYaml(path.join(vorldsDir(), id, 'vorld.yaml'));
-    return { id, name: w.name, about: w.about, created_at: w.created_at, ...(isNewer(w) ? { newer: true } : {}) };
+    return { id, name: w.name, about: w.about, mode: modeOf(w), created_at: w.created_at, ...(isNewer(w) ? { newer: true } : {}) };
   }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
@@ -74,7 +86,7 @@ function memberView(m, order, packs, theme, doc) {
     benches: m.benches ?? [], default_bench: m.default_bench ?? 'main',
     prompt: def.prompt ?? 'You are {name}.',
     model_tier: def.model_tier ?? 'balanced',
-    home: m.home ?? `${m.name ?? m.id}'s house`,
+    home: m.home ?? `${m.name ?? m.id}'s ${theme.areas?.home ?? 'house'}`,
     vorld: doc.name,
   };
 }
@@ -92,7 +104,7 @@ export function vorldCtx(id, { fresh = false } = {}) {
   const theme = resolveTheme(packs.byKind, doc.theme ?? packs.byKind.defaults?.defaults?.theme ?? 'default') ?? {};
   const crew = (doc.crew ?? []).map((m, i) => memberView(m, i, packs, theme, doc));
   const ctx = {
-    home: HOME, id, dir, packs, doc, theme, crew,
+    home: HOME, id, dir, packs, doc, theme, crew, mode: modeOf(doc),
     interactions: packs.byKind.interactions?.interactions ?? {},
     providers: packs.byKind.providers?.providers?.providers ?? {},
     member: (mid) => crew.find((c) => c.id === mid) ?? null,
@@ -144,8 +156,9 @@ export function migrateVorlds() {
   }).filter((r) => r.status !== 'current');
 }
 
-/** The map: houses for every agent around the plaza, seeded so two vorlds differ. */
+/** The map: in a village, houses for every agent around the plaza, seeded so two vorlds differ; in an office, a desk for each (office.mjs). */
 function planOf(ctx) {
+  if (ctx.mode === 'office') return officePlan({ agents: ctx.crew.filter((c) => c.role !== 'companion').length, seed: ctx.doc.seed ?? ctx.id });
   const defs = ctx.packs.byKind.scenery?.scenery ?? {};
   return planScenery(defs, { seed: ctx.doc.seed ?? ctx.id, mood: ctx.doc.mood ?? 'auto', biome: ctx.doc.biome ?? 'auto', homes: ctx.crew.filter((c) => c.role !== 'companion').length });
 }
@@ -177,7 +190,10 @@ export function cleanMember(input, taken, role = 'agent') {
  */
 export function createVorld(input) {
   const packs = allPacks();
-  const theme = resolveTheme(packs.byKind, packs.byKind.defaults?.defaults?.theme ?? 'default') ?? {};
+  const mode = MODES.includes(input.mode) ? input.mode : 'village';
+  // an office wears its mode's theme (desks, the Meeting Room, a secretary); a village the default theme, as before
+  const themeId = mode === 'office' ? packs.byKind.defaults?.defaults?.modes?.office?.theme ?? 'office' : packs.byKind.defaults?.defaults?.theme ?? 'default';
+  const theme = resolveTheme(packs.byKind, themeId) ?? resolveTheme(packs.byKind, 'default') ?? {};
   const name = str(input.name, 60);
   if (!name) bad('give your vorld a name');
   const template = packs.byKind.template?.[input.template] ?? packs.byKind.template?.blank ?? { crew: [], parties: [] };
@@ -187,7 +203,8 @@ export function createVorld(input) {
   const project = input.project ? checkProject({ packs, dir: path.join(vorldsDir(), id) }, String(input.project).trim()) : null;
   const taken = new Set(['founder']);
   const brain = BRAIN(input.brain);
-  const companion = cleanMember({ ...theme.companion, ...(input.companion ?? {}), brain: input.companion?.brain ?? brain }, taken, 'companion');
+  // the office's companion is its secretary: always a person (the office art draws one at the reception)
+  const companion = cleanMember({ ...theme.companion, ...(input.companion ?? {}), ...(mode === 'office' ? { form: 'person' } : {}), brain: input.companion?.brain ?? brain }, taken, 'companion');
   // `slot` = the member's index in the template's crew, so starter parties still find them after edits in the form
   const given = Array.isArray(input.crew) ? input.crew : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
   const bySlot = new Map();
@@ -195,7 +212,7 @@ export function createVorld(input) {
   const dir = path.join(vorldsDir(), id);
   fs.mkdirSync(path.join(dir, 'workbenches'), { recursive: true });
   if (!project) fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
-  const doc = { id, name, about: str(input.about, 400), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
+  const doc = { id, name, about: str(input.about, 400), ...(project ? { project } : {}), template: template.id ?? 'blank', ...(mode === 'office' ? { mode } : {}), theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
   writeDoc(dir, doc);
   return { id, starters: (template.parties ?? []).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
 }

@@ -6,6 +6,7 @@ import { announceAsking, closeTop, emit, getState, on, setOpenWrits, setState, t
 import { play } from '../audio/sfx';
 import { initNotifications, notify } from '../notify';
 import { VorldScene } from '../game/VorldScene';
+import { OfficeScene } from '../game/OfficeScene';
 import { PANELS } from '../game/commands';
 import { loadGenerated } from '../game/pixels';
 import { applyUiTheme, resetUiTheme, BODY_FONT } from '../theme';
@@ -54,7 +55,9 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
           physics: { default: 'arcade', arcade: { debug: false } }, scene: [],
           input: { windowEvents: false },
         });
-        game.scene.add('vorld', VorldScene, true, { vorld: w });
+        // the same vorld, shown as a village (houses around a plaza) or an office (desks, a Meeting Room, a reception)
+        if (w.mode === 'office') game.scene.add('office', OfficeScene, true, { vorld: w });
+        else game.scene.add('vorld', VorldScene, true, { vorld: w });
         if (import.meta.env.DEV) (window as any).__ovGame = game;
       } catch (e: any) { setErr(e.message); }
     })();
@@ -64,6 +67,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   // live events
   useEffect(() => {
     const refreshVorld = () => api(`/vorlds/${wid}/vorld`).then(async (w) => { await loadGenerated(w.art.atlas, (name) => artImage(name)); setState({ vorld: w }); emit('vorld', w); });
+    const meetings = new Map<string, string[]>();      // party chat -> who walked to the meeting for it
     const close = connect(wid, (m) => {
       if (m.type === 'connection.restored') { setState((s) => ({ threadsVersion: s.threadsVersion + 1, live: {} })); void refreshVorld(); void loadOpenWrits(wid); }
       if (m.type === 'vorld') void refreshVorld().catch((e) => toast({ kind: 'error', title: e.message }));
@@ -77,7 +81,13 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
           return { live, activityNotes, threadsVersion: s.threadsVersion + 1 };
         });
       }
-      if (m.type === 'party.gather') emit('summon', { ids: m.members });
+      // a party's chat starts: in a village the party comes over to the founder; in an office it meets around the meeting
+      // table, and when its turns are over (done or failed) everyone goes back to their desk
+      if (m.type === 'party.gather') {
+        if (getState().vorld?.mode === 'office') { meetings.set(m.thread, m.members); emit('gather', { ids: m.members }); }
+        else emit('summon', { ids: m.members });
+      }
+      if (m.type === 'party.idle') { const ids = meetings.get(m.thread); meetings.delete(m.thread); if (ids?.length) setTimeout(() => emit('meeting-over', { ids }), 3500); }
       if (m.type === 'browser') handleBrowser(m);
       if (m.type === 'profile') setState(s => ({ vorld: s.vorld ? { ...s.vorld, profile: m.profile } : s.vorld }));
       if (m.type === 'signin') emit('signin', m);
@@ -90,8 +100,11 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
     const offs = [
       on('talk', (role) => setState({ talkingTo: role })),
       on('scene-ready', announceAsking),          // a scene (re)started: tell it who is asking
-      on('scene-ready', () => setReady(true)),
+      // a village is drawn when its scene starts; an office once its painting has arrived (a few megabytes, after the scene starts)
+      on('scene-ready', () => { if (getState().vorld?.mode !== 'office') setReady(true); }),
+      on('map-drawn', () => setReady(true)),
       on('parties', () => setState({ modal: 'parties', partyEdit: null })),
+      on('vorld-settings', () => setState({ modal: 'settings', partyEdit: null })),     // the office's lobby wall
     ];
     const stopBadge = initNotifications();
     return () => { close(); offs.forEach((o) => o()); stopBadge(); };
@@ -107,7 +120,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   return (
     <div className="game">
       <div ref={host} className="phaser-host" />
-      {!ready && <div className="loading" role="status" aria-live="polite"><div className="loading-bar" aria-hidden="true" /><span>Opening your vorld…</span></div>}
+      {!ready && <div className="loading" role="status" aria-live="polite"><div className="loading-bar" aria-hidden="true" /><span>{vorld?.mode === 'office' ? 'Opening your office…' : 'Opening your vorld…'}</span></div>}
       {vorld && <Hud onExit={onExit} />}
       {vorld && <CrewBar />}
       {vorld && <AgentBalloons />}
@@ -120,7 +133,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {vorld && modal === 'browser' && <BrowserModal />}
       {vorld && modal === 'member' && talkingTo && <MemberSettings key={`settings:${talkingTo}`} id={talkingTo} />}
       <Toasts />
-      {vorld && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · the Party Hall stands in the plaza</div>}
+      {vorld && !talkingTo && !partyId && !modal && <div className="hint">{vorld.theme?.hint || 'WASD or click to walk · E to talk · the Party Hall stands in the plaza'}</div>}
     </div>
   );
 }
@@ -145,6 +158,7 @@ function handleBrowser(m: any) {
   });
   const b = getState().browsers;
   emit('browsing', Object.keys(b).filter((r) => b[r].active));
+  emit('screen-browser', { role: m.role, closed: !!m.closed, image: m.image ?? null, url: m.url ?? '', title: m.title ?? '', active: !!m.active });   // the page on an office desk's monitor
 }
 
 const nameOf = (role?: string) => getState().vorld?.crew?.find((c: any) => c.id === role)?.name ?? 'Someone';
@@ -217,6 +231,8 @@ function handleThreadEvent(m: any) {
       break;
     default: setState((s) => ({ threadsVersion: s.threadsVersion + 1 }));
   }
+  // what an office desk's monitors show: the turn's steps as they come
+  if (role) { const l = getState().live[thread]; emit('screen', { role, working: !!l?.working, steps: l?.steps ?? [] }); }
 }
 
 function handleGame(m: any) {

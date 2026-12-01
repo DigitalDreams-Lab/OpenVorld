@@ -13,6 +13,19 @@ agent_voice: "friendly, clear and practical"
 buildings:
   party_hall: Party Hall
 
+# The places on the map, by what they are for. Every mode has the same four; each theme names them its own way, so the
+# crew and the founder can say "home", "the meeting place", "the break spot" and "the entrance" in either mode.
+areas:
+  home: house           # where a member works and rests
+  meeting: Party Hall   # where a party gathers
+  lounge: plaza         # where members take a break
+  entrance: plaza       # where the founder comes in
+
+# Where a member's private things are kept on this computer (their vault and memory): a word only, the folder is the same.
+private_place: house
+
+hint: "WASD or click to walk · E to talk · the Party Hall stands in the plaza"
+
 # A title for every five levels (the last one stays).
 level_titles: [Newcomer, Apprentice, Organizer, Builder, Steward, Captain, Architect, Visionary, Legend]
 

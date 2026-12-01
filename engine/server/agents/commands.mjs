@@ -7,7 +7,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const cfgOf = (ctx) => ctx.packs.byKind.game_commands?.game_commands ?? null;
+import { deepMerge } from '../../../tools/lib/packs.mjs';
+
+/** The commands pack for this vorld's mode: the base, with the mode's own places, words and things merged over it. */
+const cfgOf = (ctx) => {
+  const cfg = ctx.packs.byKind.game_commands?.game_commands ?? null;
+  const mode = cfg?.modes?.[ctx.mode ?? 'village'];
+  return mode ? deepMerge(cfg, mode) : cfg;
+};
 const norm = (s) => String(s ?? '').toLowerCase().trim().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '');
 const roleOf = (ctx, id) => (ctx.member(id)?.role === 'companion' ? 'companion' : 'agent');
 /** Words a model reaches for that mean one of our commands. */
@@ -23,14 +30,20 @@ export function vorldFacts(ctx) {
   return { props, people, plaza: true };
 }
 
-const placeLabel = (to, facts) => to.kind === 'plaza' ? 'the plaza' : to.kind === 'founder' ? 'the founder' : to.kind === 'home' ? 'home'
-  : to.kind === 'member' ? `${facts.people.find((c) => c.id === to.id)?.name ?? 'a crew member'}'s home` : `the ${String(to.ref).replace(/_/g, ' ')}`;
+const placeLabel = (to, facts, cfg) => {
+  const L = cfg?.labels ?? {};
+  if (to.kind === 'plaza') return L.plaza ?? 'the plaza';
+  if (to.kind === 'founder') return 'the founder';
+  if (to.kind === 'home') return L.home ?? 'home';
+  if (to.kind === 'member') return say(L.member ?? "{name}'s home", { name: facts.people.find((c) => c.id === to.id)?.name ?? 'a crew member' });
+  return `the ${String(to.ref).replace(/_/g, ' ')}`;
+};
 
 /** A place a command names: plaza, founder, home, a crew member, or a kind of prop that exists on this map. */
 function resolvePlace(raw, facts, selfId, cfg) {
   const k = norm(typeof raw === 'object' && raw ? (raw.ref ?? raw.kind) : raw);
   if (!k) return null;
-  if (k === 'plaza' || k === 'terminal' || k === 'square' || k === 'town_square') return { kind: 'plaza' };
+  if (k === 'plaza' || k === 'lobby' || k === 'terminal' || k === 'square' || k === 'town_square') return { kind: 'plaza' };
   if (k in (cfg.places ?? {})) return { kind: k };
   const c = facts.people.find((x) => norm(x.id) === k || norm(x.name) === k || norm(x.first) === k);
   if (c) return c.id === selfId ? { kind: 'home' } : { kind: 'member', id: c.id };
@@ -93,7 +106,7 @@ export function prepareCommands(ctx, role, raw, scope = {}) {
     switch (name) {
       case 'say': { const text = clean(item.text, lim.text_max ?? 60); if (!text) { dropped.push('say needs text'); continue; } cmd.text = vars.text = text; break; }
       case 'emote': { const kind = norm(item.kind); if (!(cfg.emotes ?? []).includes(kind)) { dropped.push(`unknown emote "${clean(kind, 20)}"`); continue; } cmd.kind = vars.kind = kind; break; }
-      case 'walk_to': case 'point_to': { const to = resolvePlace(item.to, facts, role, cfg); if (!to) { dropped.push(`${name}: nowhere called "${clean(item.to, 30)}"`); continue; } cmd.to = to; vars.to = placeLabel(to, facts); break; }
+      case 'walk_to': case 'point_to': { const to = resolvePlace(item.to, facts, role, cfg); if (!to) { dropped.push(`${name}: nowhere called "${clean(item.to, 30)}"`); continue; } cmd.to = to; vars.to = placeLabel(to, facts, cfg); break; }
       case 'interact': {
         const k = norm(item.with ?? item.target); if (!facts.props.has(k)) { dropped.push(`interact: nothing called "${clean(item.with, 30)}" on this map`); continue; }
         const it = cfg.interactions?.[k] ?? { verb: `looks at the ${k.replace(/_/g, ' ')}`, anim: 'gaze', ms: 2000 };
