@@ -44,7 +44,9 @@ export function brainOf(ctx, id) {
   if (!b?.provider || b.provider === 'none') return { provider: 'none', driver: 'scripted', label: 'no brain' };
   const p = ctx.providers[b.provider];
   const inst = (ctx.doc.providers ?? []).find((x) => x.id === b.provider && (!b.name || x.name === b.name)) ?? {};
-  const tier = m.model_tier ?? 'balanced';
+  // on Antigravity the crew runs on the balanced tier and the companion and a CTO on the deep one; other brains keep one tier for all
+  const lead = b.provider === 'antigravity' && (m.role === 'companion' || /\bcto\b|chief technology/i.test(m.job ?? ''));
+  const tier = (m.model_tier && m.model_tier !== 'balanced') ? m.model_tier : lead ? 'deep' : 'balanced';
   const driver = Object.keys(p?.drivers ?? {})[0] ?? 'cli', spec = p?.drivers?.[driver] ?? {};
   // `bin`: the command a CLI driver runs, the first word of its `detect` (a pack can give a full path when it is not on the PATH)
   return { provider: b.provider, driver, spec, bin: spec.detect?.[0] ? String(spec.detect[0]) : undefined, model: b.model || inst.models?.[tier] || p?.models?.tiers?.[tier], cfg: (({ key, missing }) => ({ ...inst, api_key: key ?? undefined, key_missing: missing ?? undefined }))(keyFor(ctx, inst)), label: p?.label ?? b.provider };
@@ -54,6 +56,9 @@ export function brainOf(ctx, id) {
  * Voice is a layer on top of the normal chat: the founder's words arrive as a message and the member works exactly as in a written
  * chat (same brain, tools, access and writs); the reply is a normal chat message. Only its first paragraph is read aloud.
  */
+/** Every member, every turn: say only what is true, and ask for what is missing instead of making it up. */
+export const TRUTH = "This is real work for a real founder, not role-play. Say only what is true: never invent facts, figures, metrics, names, files, tickets, results, deadlines or progress. Never say you did, saved, shared, sent, published or finished something unless you actually did it in this conversation with a tool and saw it succeed (or it is recorded above in your notes or the chat). If you do not know, say \"I don't know\" or \"I have no update on that yet\". If you need more information, a file, a decision or access to do the job, say exactly what you need and ask the founder for it instead of guessing or pretending. An honest \"I can't do that yet, I need X\" is always better than a made-up answer. Do not promise what you cannot deliver.";
+
 export const VOICE_LAYER = "The founder is talking to you out loud (their message is flagged [voice]). Do the job exactly as you would in a written chat, with all your tools and access, and answer in the chat as usual. Your reply is also read aloud, but only its FIRST paragraph, so keep that paragraph short: one sentence, two at most (under 30 words), in the language the founder speaks, plain spoken words saying what you did or found, or what you need from them; no markdown, lists, links, code, emojis or stage directions in it. Put details, lists and links after a blank line: those are written in the chat, not spoken. If you are going to use a tool first, open with one short, natural sentence as its own paragraph (\"One moment, let me check.\"), varied each time, then do the work. A crew member only answers when you write @Name (the @ is not read aloud), so never address one unless you need them to act next.";
 
 /** What every member knows about the vorld beyond its one-line "about": its slogan, mission, brand voice and brief, and their own objectives. */
@@ -83,7 +88,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null, voice = fal
   const writs = grantsOf(ctx, id).map((g) => `${g.capability} ${g.scope}`).join('; ') || 'none';
   const env = ctx.interactions.envelope ?? {};
   return [base, vorldContext(ctx, m), profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your writs (access): ${writs}. You have no other access; if you need more, ask for it in the "access" list so the founder can grant it.`,
-    env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope), voice ? VOICE_LAYER : ''].filter(Boolean).join('\n\n');
+    env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope), TRUTH, voice ? VOICE_LAYER : ''].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -145,6 +150,7 @@ export function catchUp(turns, maxChars = 12000) {
 }
 
 async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom, voice = false) {
+  const turnStart = Date.now();                       // an "allow once" given after this is for the next turn
   const threadId = thread.id;
   const brain = brainOf(ctx, role);
   const reactions = ctx.interactions.reactions ?? {};
@@ -280,7 +286,7 @@ async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom,
     return { ok: false, error: err.message, ...(stopped ? { stopped: true } : {}) };
   } finally {
     web?.release();                                  // the bridge's token ends with the turn
-    consumeOnce(ctx, role);                          // "allow once" ends with this turn
+    consumeOnce(ctx, role, turnStart);               // "allow once" ends with this turn (one given during it is for the next)
   }
 }
 

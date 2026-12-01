@@ -60,9 +60,9 @@ export function deny(ctx, { role, capability, scope }) {
   audit(ctx, { action: 'deny', role, capability, scope });
 }
 export const grantsOf = (ctx, role) => listGrants(ctx).filter((g) => g.role === role);
-/** "Allow once" grants end with the turn that used them. */
-export function consumeOnce(ctx, role) {
-  const all = listGrants(ctx), keep = all.filter((g) => !(g.once && g.role === role));
+/** "Allow once" grants end with the turn that used them; one given after `since` (while the turn ran) is kept for the next turn. */
+export function consumeOnce(ctx, role, since = Infinity) {
+  const all = listGrants(ctx), keep = all.filter((g) => !(g.once && g.role === role && Date.parse(g.at) <= since));
   if (keep.length !== all.length) { save(ctx, keep); audit(ctx, { action: 'expire_once', role }); }
 }
 /** True when the crew member already holds this exact capability and scope. */

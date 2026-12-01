@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor, cleanProfile, applyProfile, cleanObjectives } from './vorld.mjs';
+import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor, cleanProfile, applyProfile, cleanObjectives, deleteVorld } from './vorld.mjs';
 import { officeArt, deskCells, logoForVorld, brandColors, saveLogoUpload } from './office-art.mjs';
 import { startDrop, dropState, dropLogo } from './drop.mjs';
 import { webResearch } from './web.mjs';
@@ -15,7 +15,7 @@ import { voiceConfig, speechToken, transcribe, synthesize, whoAnswers } from './
 import { mediate, lastLines, ackFor, IDLE_MS } from './mediator.mjs';
 import { speechOf, cleanLanguage, cleanGender } from './voices.mjs';
 import { atlasFor, sheetImage, warmArt } from './art.mjs';
-import { gameFor } from './game.mjs';
+import { gameFor, forgetGame } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage, setQueue, afterInterrupts, QUEUE_MAX } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openWrits } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
@@ -43,7 +43,11 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf
 // ---------- helpers ----------
 const sockets = new Map(); // vorldId -> Set<ws>
 const emitTo = (id) => (msg) => { for (const ws of sockets.get(id) ?? []) if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+// every answer: no type sniffing, no referrer, not readable by other origins; the app's pages also get a strict CSP and cannot be framed
+const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin', 'permissions-policy': 'camera=(), geolocation=(), payment=(), usb=()' };
+const pageCsp = (host) => "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; media-src 'self' blob: data:; "
+  + `connect-src 'self' ws://${host} wss://api.gradium.ai; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`;
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...SAFE }); res.end(JSON.stringify(body)); };
 const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
 async function body(req) {
   let s = '';
@@ -241,6 +245,23 @@ route('PUT', '/api/vorlds/:id', async ({ p, req }) => {
   });
   vorldChanged(p.id);
   return vorldView(next);
+});
+
+// Delete a vorld for good. The founder types its name (the app asks); the crew is stopped first, and the folders it worked on are not touched.
+route('DELETE', '/api/vorlds/:id', async ({ p, req }) => {
+  const ctx = W(p), b = await body(req).catch(() => ({}));
+  if (String(b?.confirm ?? '').trim() !== String(ctx.doc.name ?? '').trim()) fail('type the vorld\'s name to confirm', 400);
+  const threads = listThreads(ctx).map((t) => t.id);
+  for (const tid of threads) { stopParty(tid); stopTurn(tid); }
+  for (let i = 0; i < 40 && threads.some((tid) => isWorking(tid) || partyBusy(tid)); i++) await new Promise((r) => setTimeout(r, 100));
+  if (threads.some((tid) => isWorking(tid) || partyBusy(tid))) fail('the crew is still working: stop it and try again', 409);
+  for (const m of ctx.crew) await browse.close(ctx, m.id).catch(() => {});
+  voiceSessions.delete(ctx.id);
+  deleteVorld(p.id);
+  forgetGame(ctx.dir);
+  for (const ws of sockets.get(p.id) ?? []) { try { ws.close(); } catch { /* gone already */ } }
+  sockets.delete(p.id);
+  return { ok: true };
 });
 
 // the crew
@@ -688,14 +709,16 @@ route('POST', '/api/vorlds/:id/parties/:pid/chats', async ({ p, req }) => create
 // ---------- server ----------
 function serveStatic(req, res) {
   if (!fs.existsSync(DIST)) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('Client not built. Run "npm run dev" (development) or "npm run build".'); }
-  const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // the request path is cleaned from the root ("/../../x" becomes "/x"), so it can never leave the built client
+  let url;
+  try { url = path.posix.normalize('/' + decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\0/g, '')); } catch { url = '/'; }
   let file = path.join(DIST, url);
-  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  if (!(file === DIST || file.startsWith(DIST + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
   const ext = path.extname(file);
   const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' }[ext] ?? 'application/octet-stream';
   let data = fs.readFileSync(file);
   if (ext === '.html') data = Buffer.from(String(data).replace('</head>', `<meta name="ov-token" content="${TOKEN}"></head>`));
-  res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+  res.writeHead(200, { 'content-type': type, ...SAFE, ...(ext === '.html' ? { 'content-security-policy': pageCsp(req.headers.host), 'x-frame-options': 'DENY', 'cache-control': 'no-store' } : {}) });
   res.end(data);
 }
 
