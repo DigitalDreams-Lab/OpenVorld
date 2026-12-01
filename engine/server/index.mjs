@@ -9,12 +9,15 @@ import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor } from './vorld.mjs';
 import { officeArt, deskCells, logoForVorld, brandColors } from './office-art.mjs';
 import { servicesView, saveServices } from './services.mjs';
+import { voiceConfig, speechToken, transcribe, synthesize, whoAnswers } from './voice.mjs';
+import { mediate, lastLines, ackFor, IDLE_MS } from './mediator.mjs';
+import { speechOf, cleanLanguage } from './voices.mjs';
 import { atlasFor, sheetImage, warmArt } from './art.mjs';
 import { gameFor } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage, setQueue, afterInterrupts, QUEUE_MAX } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openWrits } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
-import { listParties, getParty, saveParty, deleteParty, removeFromParties, partyChats, createPartyChat, runParty, resumeParty, stopParty, stopAllParties, partyBusy } from './parties.mjs';
+import { listParties, getParty, saveParty, deleteParty, removeFromParties, ensureAllHands, partyChats, createPartyChat, runParty, resumeParty, stopParty, stopAllParties, partyBusy } from './parties.mjs';
 import { adoptLegacyKeys, cleanProviders, hasKey, keyFor, looksLikeEnvName } from './keys.mjs';
 import { saveAttachmentStream, saveAttachment, publicFiles, getAttachment, resolveAttachments, replyFile, allowReplyFile, addReferences } from './attachments.mjs';
 import { listGrants, grant, revoke, checkFolder, checkScope, deny, holds } from './gate.mjs';
@@ -45,6 +48,12 @@ async function body(req) {
   for await (const c of req) { s += c; if (s.length > 1e6) fail('body too large', 413); }
   try { return s ? JSON.parse(s) : {}; } catch { fail('invalid JSON'); }
 }
+/** A request body as bytes (an audio recording), up to `limit`. */
+async function rawBody(req, limit) {
+  const parts = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > limit) fail('too much audio', 413); parts.push(c); }
+  return Buffer.concat(parts);
+}
 const trim = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : undefined);
 const withoutSecrets = (o) => JSON.parse(JSON.stringify(o ?? {}, (k, v) => (/^(api_key|key|token|secret)$/i.test(k) ? undefined : v)));
 
@@ -55,6 +64,7 @@ function vorldView(ctx) {
   const k = ctx.packs.byKind;
   const scenery = k.scenery?.scenery ?? {};
   const profile = readProfile(HOME);
+  const speech = speechOf(ctx);                       // each member's gender and Gradium voice (voices.mjs); nothing is written
   return {
     mode: ctx.mode,
     vorld: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', mode: ctx.mode, logo_revision: ctx.doc.logo_file ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
@@ -62,7 +72,7 @@ function vorldView(ctx) {
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
       return { id: c.id, role: c.role, order: c.order, name: c.name, job: c.job, function: c.function, personality: ctx.doc.crew.find((m) => m.id === c.id)?.personality ?? '', look: c.look, home: c.home,
-        avatar: c.avatar ?? null,
+        avatar: c.avatar ?? null, gender: speech[c.id]?.gender ?? null, speech: speech[c.id]?.gradium ?? null,
         brain: c.brain ?? null, brain_label: b.provider === 'none' ? null : `${b.label}${b.model ? ' · ' + b.model : ''}`, working: working.has(c.id),
         benches: benchesOf(ctx, c.id) };
     }),
@@ -81,9 +91,9 @@ function vorldView(ctx) {
 const vorldChanged = (id) => emitTo(id)({ type: 'vorld' });
 
 /** One turn in a chat with one member. */
-async function turn(ctx, tid, text, files = []) {
+async function turn(ctx, tid, text, files = [], opts = {}) {
   const emit = emitTo(ctx.id), thread = getThread(ctx, tid);
-  try { await runTurn(ctx, tid, text, emit, files); }
+  try { await runTurn(ctx, tid, text, emit, files, opts); }
   catch (e) { emit({ type: 'thread.event', thread: tid, role: thread.role, kind: thread.kind, party: thread.party, ev: { type: 'turn.error', message: e.message } }); }
 }
 
@@ -94,10 +104,10 @@ async function turn(ctx, tid, text, files = []) {
 const queueChanged = (ctx, thread) => emitTo(ctx.id)({ type: 'thread.event', thread: thread.id, role: thread.role, kind: thread.kind, party: thread.party, ev: { type: 'queue' } });
 const busy = (tid) => isWorking(tid) || partyBusy(tid);
 /** Start a message now: a chat turn, or the room taking turns. The queue carries on when it ends. */
-function launch(ctx, thread, msg, files) {
+function launch(ctx, thread, msg, files, opts = {}) {
   const emit = emitTo(ctx.id), tid = thread.id, next = () => drainQueue(ctx, tid);
-  if (thread.kind === 'party') void runParty(ctx, tid, msg, files, emit).catch((e) => emit({ type: 'thread.event', thread: tid, role: thread.speaker, kind: thread.kind, party: thread.party, ev: { type: 'turn.error', message: e.message } })).finally(next);
-  else void turn(ctx, tid, msg, files).finally(next);
+  if (thread.kind === 'party') void runParty(ctx, tid, msg, files, emit, opts).catch((e) => emit({ type: 'thread.event', thread: tid, role: thread.speaker, kind: thread.kind, party: thread.party, ev: { type: 'turn.error', message: e.message } })).finally(next);
+  else void turn(ctx, tid, msg, files, opts).finally(next);
 }
 /** Once the member is idle, run the first queued message (unless the founder pressed Stop: then the queue waits for them). */
 function drainQueue(ctx, tid) {
@@ -139,6 +149,16 @@ route('GET', '/api/boot', () => {
 route('POST', '/api/detect', () => detected(true));
 // services (services.mjs): speech, voices, reading and searching the web, the quick model. One choice per data folder.
 route('GET', '/api/services', () => servicesView(HOME, allPacks()));
+// talking out loud (voice.mjs): which speech services are ready, a Gradium socket token, and the OpenAI-compatible speech calls
+route('GET', '/api/voice/config', () => voiceConfig(HOME, allPacks()));
+route('GET', '/api/voice/token', () => speechToken(HOME, allPacks()));
+route('POST', '/api/voice/transcribe', async ({ req, q }) => ({ text: await transcribe(HOME, allPacks(), await rawBody(req, 15 * 1024 * 1024), { language: cleanLanguage(q.get('language')) }) }));
+route('POST', '/api/voice/speak', async ({ req, res }) => {
+  const b = await body(req);
+  const audio = await synthesize(HOME, allPacks(), b.text, { who: String(b.who ?? '').slice(0, 80), gender: b.gender === 'male' ? 'male' : 'female' });
+  res.writeHead(200, { 'content-type': audio.mime, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(audio.bytes);
+});
 route('PUT', '/api/services', async ({ req }) => saveServices(HOME, allPacks(), await body(req, 20_000)));
 route('GET', '/api/detect/add-yourself', () => ({ text: addYourselfMessage() }));
 route('GET', '/api/profile', () => readProfile(HOME));
@@ -380,6 +400,66 @@ route('POST', '/api/vorlds/:id/threads/:tid/messages', async ({ p, req }) => {
   enqueue(ctx, getThread(ctx, p.tid), { id: crypto.randomUUID(), text: msg, attachments: files.map((f) => f.id), files: publicFiles(files) }, mode !== 'queue');
   return { ok: true, queued: true };
 });
+// ---------- talking out loud ----------
+/** The founder speaks while the crew is still answering: they are cut off (talking over someone), then the new words are heard. */
+async function interruptBusy(tid) {
+  if (!busy(tid)) return;
+  stopParty(tid); stopTurn(tid);
+  for (let i = 0; i < 40 && busy(tid); i++) await new Promise((r) => setTimeout(r, 100));
+  if (busy(tid)) fail('the crew is still answering', 409);
+}
+/** The all-hands room (parties.mjs > ensureAllHands); a vorld that just got it is told to reload. */
+function allHands(ctx) {
+  const had = listParties(ctx).some((x) => x.all_hands);
+  const r = ensureAllHands(ctx);
+  if (!had) vorldChanged(ctx.id);
+  return r;
+}
+route('GET', '/api/vorlds/:id/allhands', ({ p }) => { const { party, thread } = allHands(W(p)); return { party: party.id, thread: thread.id, members: party.members }; });
+// Everything said out loud goes through the mediator (mediator.mjs): one member (their voice chat of the day), the crew (the all-hands
+// room; nobody walks), or a move. `pinned`: a call started from a member's panel. `near`: who the founder stands next to (the talk button).
+const voiceSessions = new Map();                    // vorld id -> { target, thread, at }: the member the founder is talking with now
+route('POST', '/api/vorlds/:id/voice/say', async ({ p, req }) => {
+  const ctx = W(p), b = await body(req), msg = String(b.text ?? '').trim();
+  if (!msg) fail('nothing was said');
+  if (msg.length > 2000) fail('too long', 413);
+  const { party, thread: room } = allHands(ctx), members = party.members, now = Date.now();
+  let s = voiceSessions.get(ctx.id);
+  if (s && now - s.at > IDLE_MS) s = undefined;                                        // the talk went quiet: it is over
+  const pinned = typeof b.pinned === 'string' && members.includes(b.pinned) ? b.pinned : null;
+  if (pinned && s?.target !== pinned) s = { target: pinned, thread: null, at: now };
+  const recent = lastLines(ctx, readEvents(ctx, s?.thread ?? room.id));
+  const near = b.near === null ? null : typeof b.near === 'string' ? b.near : undefined;
+  const d = await mediate(ctx, msg, members, { target: s?.target ?? null, recent, ...(pinned ? {} : { near }) });
+  if (d.action) {
+    if (s) { s.at = now; voiceSessions.set(ctx.id, s); }
+    const one = d.action.who?.length === 1;
+    return { mode: 'action', action: d.action, ack: ackFor(d.action.type, { language: cleanLanguage(ctx.doc.language), areas: ctx.theme.areas ?? {}, one }), by: d.action.who?.[0] ?? null, via: d.via };
+  }
+  if (d.mode === 'person') {
+    const who = d.who[0]; let newChat = false;
+    if (!s || s.target !== who || !s.thread) {
+      // one voice chat per member per day: today's is picked up again, else a new one is made
+      const today = new Date().toDateString();
+      const t = listThreads(ctx, who, 'chat').find((x) => /^Voice chat/.test(x.title ?? '') && new Date(x.created_at).toDateString() === today)
+        ?? createThread(ctx, { role: who, kind: 'chat', title: `Voice chat · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` });
+      s = { target: who, thread: t.id, at: now }; newChat = true;
+    }
+    s.at = now;
+    await interruptBusy(s.thread);
+    const thread = getThread(ctx, s.thread);
+    launch(ctx, thread, msg, [], { voice: true });
+    if (d.end) voiceSessions.delete(ctx.id); else voiceSessions.set(ctx.id, s);        // goodbye: the next talk is a new one
+    emitTo(p.id)({ type: 'thread.event', thread: s.thread, role: who, kind: 'chat', ev: { type: 'voice.chat', newChat } });
+    return { mode: 'person', who: [who], thread: s.thread, newChat, end: d.end, via: d.via };
+  }
+  voiceSessions.delete(ctx.id);                                                         // turning to the crew ends a talk with one member
+  const speakers = d.who.length ? d.who : await whoAnswers(ctx, msg, members, {});
+  await interruptBusy(room.id);
+  launch(ctx, getThread(ctx, room.id), msg, [], { voice: true, speakers });
+  return { mode: 'team', who: speakers, thread: room.id, party: party.id, via: d.via };
+});
+route('POST', '/api/vorlds/:id/voice/end', ({ p }) => { voiceSessions.delete(p.id); return { ok: true }; });
 route('POST', '/api/vorlds/:id/threads/:tid/stop', ({ p }) => {
   const ctx = W(p), thread = getThread(ctx, p.tid);
   if (thread.queued?.length) { setQueue(ctx, p.tid, thread.queued, true); queueChanged(ctx, thread); }      // what the founder stopped is not followed by what they queued

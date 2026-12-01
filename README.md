@@ -32,6 +32,7 @@ Use a vorld for a software project, a company, a content studio, or an activity 
 
 - **Assemble a crew.** Give each member a role, a personality, and a brain. Talk to them individually or bring them into a party.
 - **Work together in parties.** Give a group a goal. Members share a conversation, hand work to teammates with `@mentions`, answer all together when you write `@all`, share files through a folder of their own, and gather around you.
+- **Talk out loud.** Hold Space (or press the microphone) and speak, in a village or an office. A name, or standing next to someone, sends it to that member; otherwise the whole crew hears it in the *All hands* room and the right member answers in their own voice. "Come here", "let's meet", "take a break" and "back to work" move the crew. Pick who hears you and who speaks in *Settings > Voice and web*: Gradium, an open-source server such as Speaches or Kokoro, or this computer's own voices.
 - **Follow the work.** Read task balloons, inspect tool activity, and watch a member's browser preview when they use the web.
 - **Keep the decisions.** A writ is an approval for access: a folder, a command, or a site. Members ask when they need more.
 - **Earn progress.** Finished work earns XP, levels, and deeds. Your profile adds your name and background while your founder character stays unique.

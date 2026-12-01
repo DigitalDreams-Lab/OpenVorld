@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 
 export function Hud({ onExit }: { onExit: () => void }) {
   const vorld = useStore((s) => s.vorld);
-  const parties = vorld.parties ?? [];
+  const parties = (vorld.parties ?? []).filter((p: any) => !p.all_hands);       // the all-hands room is always there: only parties are counted
   const st = vorld.state;
   const span = Math.max(1, st.xpNext - st.xpThis);
   const pct = Math.max(0, Math.min(100, ((st.xp - st.xpThis) / span) * 100));

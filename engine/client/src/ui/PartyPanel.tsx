@@ -9,6 +9,9 @@ import { Portrait } from './Portrait';
 import { ThreadView } from './Thread';
 import { ThreadTabs, useChatThreads } from './ThreadTabs';
 import { PendingRequests } from './Requests';
+import { useEffect } from 'react';
+import { reloadVorld } from './allHands';
+import { startAllHands, stop as stopVoice, useVoice, useVoiceConfig } from '../voice';
 
 /** `hidden`: a member's chat is open on top; the room stays mounted so its chat, scroll and draft are there to come back to. */
 export function PartyPanel({ id, hidden }: { id: string; hidden?: boolean }) {
@@ -19,6 +22,8 @@ export function PartyPanel({ id, hidden }: { id: string; hidden?: boolean }) {
   const path = `/vorlds/${wid}/parties/${id}/chats`;
   const chats = useChatThreads(wid, path, path, {});
   const active = chats.active?.id;
+  const voice = useVoice(), voiceCfg = useVoiceConfig(), talking = voice.mode !== 'off';
+  useEffect(() => { if (!party) void reloadVorld(wid).catch(() => {}); }, [party, wid]);       // a room made after the vorld was loaded (all hands): load it
   if (!party) return null;
   const speaking = active && live[active]?.working ? memberOf(live[active].role)?.name : null;
   return (
@@ -34,9 +39,10 @@ export function PartyPanel({ id, hidden }: { id: string; hidden?: boolean }) {
           {party.goal && <div className="cp-goal muted" dir="auto">{party.goal}</div>}
         </div>
         <div className="cp-actions">
+          {party.all_hands && voiceCfg?.listen.ready && <IconButton icon="phone" active={talking} title={talking ? 'Stop talking with the crew' : 'Talk with the whole crew out loud'} onClick={() => { play('ui.click'); if (talking) stopVoice(); else startAllHands(); }} />}
           <IconButton icon={wide ? 'shrink' : 'expand'} title={wide ? 'Back to the normal width' : 'Make the chat wider'} onClick={() => { play('ui.click'); toggleWidePanel(); }} />
           <IconButton icon="folder" title="Open the party's shared folder" onClick={() => { play('ui.open'); void api(`/vorlds/${wid}/parties/${id}/shared/open`, { body: {} }).then((r: any) => toast({ kind: 'info', title: 'Shared folder', body: r?.path })).catch((e: any) => toast({ kind: 'error', title: e.message })); }} />
-          <IconButton icon="edit" title="Edit the party" onClick={() => { play('ui.open'); setState({ modal: 'parties', partyEdit: id }); }} />
+          {!party.all_hands && <IconButton icon="edit" title="Edit the party" onClick={() => { play('ui.open'); setState({ modal: 'parties', partyEdit: id }); }} />}
           <IconButton icon="close" title="Close" onClick={() => setState({ partyId: null })} />
         </div>
       </header>

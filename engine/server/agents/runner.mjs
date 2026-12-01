@@ -50,7 +50,13 @@ export function brainOf(ctx, id) {
   return { provider: b.provider, driver, spec, bin: spec.detect?.[0] ? String(spec.detect[0]) : undefined, model: b.model || inst.models?.[tier] || p?.models?.tiers?.[tier], cfg: (({ key, missing }) => ({ ...inst, api_key: key ?? undefined, key_missing: missing ?? undefined }))(keyFor(ctx, inst)), label: p?.label ?? b.provider };
 }
 
-function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
+/**
+ * Voice is a layer on top of the normal chat: the founder's words arrive as a message and the member works exactly as in a written
+ * chat (same brain, tools, access and writs); the reply is a normal chat message. Only its first paragraph is read aloud.
+ */
+export const VOICE_LAYER = "The founder is talking to you out loud (their message is flagged [voice]). Do the job exactly as you would in a written chat, with all your tools and access, and answer in the chat as usual. Your reply is also read aloud, but only its FIRST paragraph, so keep that paragraph short: one sentence, two at most (under 30 words), in the language the founder speaks, plain spoken words saying what you did or found, or what you need from them; no markdown, lists, links, code, emojis or stage directions in it. Put details, lists and links after a blank line: those are written in the chat, not spoken. If you are going to use a tool first, open with one short, natural sentence as its own paragraph (\"One moment, let me check.\"), varied each time, then do the work. A crew member only answers when you write @Name (the @ is not read aloud), so never address one unless you need them to act next.";
+
+function systemPrompt(ctx, id, benchId, scope = {}, threadId = null, voice = false) {
   const m = ctx.member(id);
   const crew = ctx.crew.filter((c) => c.id !== id).map((c) => `${c.name} (${c.job}${c.function ? `: ${c.function}` : ''})`).join('; ') || 'nobody yet';
   const vars = { name: m.name, job: m.job, function: m.function || 'whatever the founder asks', voice: m.voice, vorld: ctx.doc.name, about: ctx.doc.about || 'not described yet', crew,
@@ -63,7 +69,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const writs = grantsOf(ctx, id).map((g) => `${g.capability} ${g.scope}`).join('; ') || 'none';
   const env = ctx.interactions.envelope ?? {};
   return [base, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your writs (access): ${writs}. You have no other access; if you need more, ask for it in the "access" list so the founder can grant it.`,
-    env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope)].filter(Boolean).join('\n\n');
+    env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope), voice ? VOICE_LAYER : ''].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -72,7 +78,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
  * A party's room has several speakers: the party passes `role` (who speaks now) and `prompt` (what that member is told:
  * the room so far), and records the messages itself (`record: false`). Such a turn keeps no CLI session of its own.
  */
-export async function runTurn(ctx, threadId, text, emit, attachments = [], { fromFounder = true, role: speakerRole = null, prompt = null, record = true } = {}) {
+export async function runTurn(ctx, threadId, text, emit, attachments = [], { fromFounder = true, role: speakerRole = null, prompt = null, record = true, voice = false } = {}) {
   if (active.has(threadId)) throw Object.assign(new Error('this crew member is still working on the last message'), { status: 409 });
   const thread = getThread(ctx, threadId);
   const ac = new AbortController();
@@ -87,7 +93,7 @@ export async function runTurn(ctx, threadId, text, emit, attachments = [], { fro
     }
     updateThread(ctx, threadId, { state: 'working' });
     const role = speakerRole ?? thread.role;
-    const r = await speak(ctx, thread, prompt ?? text, emit, ac.signal, attachments, role, !!speakerRole);
+    const r = await speak(ctx, thread, prompt ?? text, emit, ac.signal, attachments, role, !!speakerRole, voice);
     const patch = { state: 'waiting' };
     if (!speakerRole) { patch.session_id = r.sessionId ?? thread.session_id; if (r.sessionProvider) patch.session_provider = r.sessionProvider; }
     if (!thread.title && !speakerRole) patch.title = r.meta?.title || text.slice(0, 48) || attachments[0]?.name || 'Chat';
@@ -124,7 +130,7 @@ export function catchUp(turns, maxChars = 12000) {
   return lines.length ? `This chat is already under way; you are picking it up with a fresh mind. The conversation so far:\n\n${lines.join('\n\n')}\n\n---\nThe founder's new message:\n` : '';
 }
 
-async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom) {
+async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom, voice = false) {
   const threadId = thread.id;
   const brain = brainOf(ctx, role);
   const reactions = ctx.interactions.reactions ?? {};
@@ -203,13 +209,13 @@ async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom)
     // the engine's own tools reach every brain, except a command harness whose pack did not ask for them (`mcp_args`): telling that one
     // it has a browser would send it looking for tools it cannot call, and it gets no bridge, token or config file
     const bridged = brain.driver !== 'command' || !!brain.spec?.mcp_args?.length;
-    const system = [systemPrompt(ctx, role, thread.bench, scope, threadId), web.call && bridged ? ctx.interactions.agent?.browser?.instructions : ''].filter(Boolean).join('\n\n');
+    const system = [systemPrompt(ctx, role, thread.bench, scope, threadId, voice), web.call && bridged ? ctx.interactions.agent?.browser?.instructions : ''].filter(Boolean).join('\n\n');
     // with no session to resume, a CLI brain is told the conversation so far; the API driver is handed the history itself
     const drive = async (sessionId) => {
     const catchup = !inRoom && !sessionId && brain.driver !== 'openai' ? catchUp(history(ctx, threadId).slice(0, -1)) : '';
     // Resumed CLI sessions retain their first system prompt, so refresh personal context and the notebook in the new turn too.
     const personal = sessionId && brain.driver !== 'openai' ? [profileContext(ctx.home), memoryContext(ctx, role, threadId, { recent: false })].filter(Boolean).join('\n\n') : '';
-    const common = { bin: brain.bin, system, prompt: [personal, catchup + attachmentPrompt(text, attachments)].filter(Boolean).join('\n\n'), sessionId, cwd, model: brain.model, signal, onEvent };
+    const common = { bin: brain.bin, system, prompt: [personal, (voice ? '[voice] ' : '') + catchup + attachmentPrompt(text, attachments)].filter(Boolean).join('\n\n'), sessionId, cwd, model: brain.model, signal, onEvent };
     let result;
     if (brain.driver === 'scripted') result = await scripted.run({ ctx, role, onEvent });
     else if (brain.provider === 'claude-code') result = await claude.run({ ...common, env: heldSecrets(ctx, role), tools, allowed: [...allowed, ...(web.allowed ?? [])], addDirs, mcp: web.mcp });
