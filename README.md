@@ -30,6 +30,11 @@ Use a vorld for a software project, a company, a content studio, or an activity 
 
 **A village or an office.** When you found a vorld you pick how it looks. In a **village**, each member lives in a house around the plaza and parties meet at the Party Hall. In an **office**, each member works at a desk, parties meet around the table in the Meeting Room, a secretary waits at the reception and the crew takes breaks in the lounge. Both run the same crew, chats, parties and writs; the vorld list shows each one's badge.
 
+<p align="center">
+  <img src="docs/images/village.png" width="49%" alt="A village: Mira works at the market stall with a task balloon over her head, Jules and Sage wait in the plaza by the Party Hall, and Mira's house stands by the road." />
+  <img src="docs/images/office.png" width="49%" alt="An office: Mira and Jules work at their desks with task balloons, Theo takes a coffee at the lounge, the secretary waits at the reception, and the lobby wall shows the vorld's logo, slogan and website in its brand colors." />
+</p>
+
 - **Start from a link (optional).** Give the website of your business or project when you found a vorld: it is read, and the form is filled with a draft (name, brief, brand colors and logo, and a crew with jobs and objectives) for you to change before you create it. The page reader is built in; Firecrawl, Tavily, SearXNG and Brave can read and search more, and any quick model (Gemini, or a local one through Ollama or LM Studio) drafts it.
 - **Assemble a crew.** Give each member a role, a personality, and a brain. Talk to them individually or bring them into a party.
 - **Work together in parties.** Give a group a goal. Members share a conversation, hand work to teammates with `@mentions`, answer all together when you write `@all`, share files through a folder of their own, and gather around you.
@@ -48,7 +53,10 @@ Use a vorld for a software project, a company, a content studio, or an activity 
 
 A party keeps the conversation and its handoffs in one place. Every reply belongs to a named member, and requests for access appear alongside the work.
 
-![The Launch crew sharing a release-planning conversation, with the village visible behind the party chat.](docs/images/party.png)
+<p align="center">
+  <img src="docs/images/party.png" width="49%" alt="The Launch crew sharing a release-planning conversation, with the village visible behind the party chat." />
+  <img src="docs/images/office-party.png" width="49%" alt="A morning standup in the office: Mira, Jules, Theo and Sage each answer in the party chat, and Sage waits for the founder's OK before anything is sent." />
+</p>
 
 ## See what your crew makes
 
@@ -79,7 +87,7 @@ Prefer the browser? Run `npm run dev` and open the local address it prints.
 
 On macOS, build and install your own desktop copy with `npm run desktop:install`. For packaged builds, see the [releases page](https://github.com/DigitalDreams-Lab/OpenVorld/releases).
 
-![The OpenVorld startup screen, with its gold V icon and the Launch Studio demo world.](docs/images/startup.png)
+![The OpenVorld startup screen, with its gold V icon and two demo vorlds: Launch Studio HQ with an Office badge and Launch Studio with a Village badge.](docs/images/startup.png)
 
 ### Your first vorld
 
@@ -87,6 +95,8 @@ On macOS, build and install your own desktop copy with `npm run desktop:install`
 2. Give your crew their brains in each member's settings.
 3. Form a party at the Party Hall (the Meeting Room in an office), give it a goal, and start a shared task.
 4. Review access requests as they arrive and open the files your crew produces.
+
+![The new vorld form: how it looks (Village or Office, with Office picked), and the optional start from a link.](docs/images/new-vorld.png)
 
 Data lives in `~/.openvorld` by default, outside the app and repository. To choose another folder:
 

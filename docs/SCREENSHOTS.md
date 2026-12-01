@@ -1,6 +1,6 @@
 # Product screenshots
 
-The README images are captures of the running app, using an isolated **Launch Studio** demo world with an illustrative conversation and a real HTML brief. No paid models run, and no personal worlds, credentials, or project folders are used. The activity balloon is a sample live event rendered through the normal app event handler. Crew members use normal movement commands to stand at separate places, keeping names clear of other characters.
+The README images are captures of the running app, using an isolated **Launch Studio** demo world with an illustrative conversation and a real HTML brief. No paid models run, and no personal worlds, credentials, or project folders are used. The activity balloon is a sample live event rendered through the normal app event handler. Crew members use normal movement commands to stand at separate places, keeping names clear of other characters. A second demo world, **Launch Studio HQ**, shows the office mode: four members at their desks, a fictional `launchstudio.example` website and brand colors on the lobby wall, and a morning standup party. The captures include the new vorld form with the Village and Office choice.
 
 To regenerate them from the repository root:
 

@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.27.1 - 2026-12-01
+
+- README shows the office: a village and an office side by side, a party in each, and the new vorld form with the Village or Office choice. The screenshot script builds an office demo world (Launch Studio HQ) and points at parties by name now that every vorld has an all-hands room.
+
 ## 0.27.0 - 2026-12-01
 
 - Sign in to Claude from a chat: when Claude Code is signed out, the error in the chat offers a button that runs Claude Code's own sign-in (your browser opens Anthropic's page; a pasted code is passed on) and shows when it is done. OpenVorld never sees a password or token.

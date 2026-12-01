@@ -41,6 +41,28 @@ for (const event of [
 const privateThread = createThread(ctx, { role: agents[0].id, title: 'The launch brief' });
 appendEvent(ctx, privateThread.id, { type: 'agent.text', role: agents[0].id, text: `Here’s the brief we made together.\n\n[Open the launch brief](<${report}>)` });
 gameFor(ctx).event('party.created');
+
+// An office: desks, the Meeting Room and a secretary at the reception, painted in the demo brand's colors.
+const office = createVorld({ name: 'Launch Studio HQ', about: 'A small launch crew at their desks.', mode: 'office', template: 'blank', brain: { provider: 'none' },
+  website: 'launchstudio.example', slogan: 'Small crew. Thoughtful launches.', brand: { colors: ['#2f8f83', '#e07a5f'], voice: 'warm and clear' },
+  crew: [
+    { name: 'Mira', gender: 'female', job: 'Product lead', function: 'Shape the launch and coordinate the crew.' },
+    { name: 'Jules', gender: 'male', job: 'Builder', function: 'Build and check the product.' },
+    { name: 'Sage', gender: 'female', job: 'Researcher', function: 'Find the details that make the work better.' },
+    { name: 'Theo', gender: 'male', job: 'Designer', function: 'Make every screen clear and welcoming.' },
+  ] });
+let officeCtx = saveVorld(vorldCtx(office.id), doc => { doc.seed = 'openvorld-launch-studio-hq'; });
+const officeAgents = officeCtx.crew.filter(member => member.role === 'agent');
+const standup = saveParty(officeCtx, { name: 'Morning standup', goal: 'Agree on today\'s three most useful steps.', members: officeAgents.map(member => member.id) });
+const standupChat = createPartyChat(officeCtx, standup.id, 'Today\'s plan');
+for (const event of [
+  { type: 'founder.message', text: 'Good morning! What are the three most useful things we can do today?' },
+  { type: 'agent.text', role: officeAgents[0].id, text: 'Morning! Finish the welcome flow, record the walkthrough, and invite the first five testers.\n\n@Jules, the welcome flow? @Theo, the last screens?' },
+  { type: 'agent.text', role: officeAgents[1].id, text: 'The welcome flow is two small fixes away. I\'ll check it end to end and post the result here.' },
+  { type: 'agent.text', role: officeAgents[3].id, text: 'The last two screens are drawn. I\'ll share them in the party folder before lunch.' },
+  { type: 'agent.text', role: officeAgents[2].id, text: 'I\'ve drafted the note for the first testers. It needs your OK before anything is sent.' },
+]) appendEvent(officeCtx, standupChat.id, event);
+gameFor(officeCtx).event('party.created');
 const env = { ...process.env, OV_DESKTOP_USER_DATA: path.join(temporary, 'preferences') };
 delete env.ELECTRON_RUN_AS_NODE; delete env.NODE_OPTIONS; delete env.NODE_PATH;
 let desktop;
@@ -62,7 +84,14 @@ try {
   await shot('about');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: /^Launch Studio/ }).click();
+  // The new-vorld form: how it looks (a village or an office), and the optional start from a link.
+  await page.getByRole('button', { name: 'New vorld', exact: true }).click();
+  await page.getByRole('radio', { name: /Office/ }).click();
+  await page.getByText('Start from a link', { exact: false }).first().waitFor();
+  await shot('new-vorld');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'New vorld', exact: true }).waitFor();
+  await page.getByRole('button', { name: /^Launch Studio(?! HQ)/ }).click();
   await page.locator('.phaser-host canvas').waitFor();
   await page.waitForFunction(() => !!document.querySelector('.hud-profile canvas')?.getContext('2d')?.getImageData(0, 0, 40, 40).data.some(byte => byte));
   await page.waitForTimeout(1000);
@@ -82,7 +111,7 @@ try {
   socket.send(JSON.stringify({ type: 'thread.event', role: agents[0].id, thread: 'demo-activity', ev: { type: 'turn.done', text: 'The launch plan is ready.', meta: {} } }));
   await page.locator('.agent-balloon').first().waitFor({ state: 'detached', timeout: 8000 });
   await page.getByRole('button', { name: /^Parties/ }).click();
-  await page.getByRole('button', { name: 'Open chat', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Launch crew chat', exact: true }).click();          // not the all-hands room above it
   await page.getByText('The plan is ready.', { exact: false }).waitFor();
   await shot('party');
   await page.getByRole('link', { name: 'Open the launch brief', exact: true }).click();
@@ -107,11 +136,34 @@ try {
   const key = page.getByPlaceholder('Key saved ✓', { exact: true }), forget = page.getByRole('button', { name: 'Forget key', exact: true });
   assert.equal(await key.inputValue(), ''); assert.equal(await key.getAttribute('type'), 'password');
   const keyBox = await key.boundingBox(), forgetBox = await forget.boundingBox();
-  assert.ok(keyBox && forgetBox && Math.abs(keyBox.y + keyBox.height / 2 - forgetBox.y - forgetBox.height / 2) < 1, 'the saved-key input and Forget key button align');
+  assert.ok(keyBox && forgetBox && Math.abs(keyBox.y + keyBox.height / 2 - forgetBox.y - forgetBox.height / 2) < 1, `the saved-key input and Forget key button align (${JSON.stringify([keyBox, forgetBox])})`);
   await forget.click();
   assert.equal(await page.getByPlaceholder('API key, or env var name', { exact: true }).inputValue(), '');
   assert.equal(await page.getByRole('button', { name: 'Remove', exact: true }).count(), 1, 'forgetting a key keeps the endpoint');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // The office: back to the start screen, then Launch Studio HQ.
+  await page.evaluate(() => { sessionStorage.setItem('ov.atTitle', '1'); location.reload(); });
+  await page.getByRole('button', { name: /^Launch Studio HQ/ }).click();
+  await page.locator('.phaser-host canvas').waitFor();
+  await page.locator('.loading').waitFor({ state: 'detached', timeout: 30000 });       // the painted office has arrived
+  await page.waitForTimeout(1500);
+  await page.keyboard.down('s'); await page.waitForTimeout(700); await page.keyboard.up('s');
+  await page.waitForTimeout(800);
+  socket.send(JSON.stringify({ type: 'command', role: officeAgents[3].id, commands: [{ do: 'walk_to', to: { kind: 'prop', ref: 'coffee_bar' } }, { do: 'wait', ms: 60000 }] }));
+  for (const [member, text] of [[officeAgents[0], 'Planning the first testers\' week.'], [officeAgents[1], 'Checking the welcome flow end to end.']]) {
+    socket.send(JSON.stringify({ type: 'thread.event', role: member.id, thread: 'demo-office-' + member.id, ev: { type: 'turn.start' } }));
+    socket.send(JSON.stringify({ type: 'thread.event', role: member.id, thread: 'demo-office-' + member.id, ev: { type: 'delta', text } }));
+  }
+  await page.locator('.agent-balloon').first().waitFor({ state: 'visible' });
+  await page.waitForTimeout(6000);
+  await shot('office');
+  for (const member of officeAgents.slice(0, 2)) socket.send(JSON.stringify({ type: 'thread.event', role: member.id, thread: 'demo-office-' + member.id, ev: { type: 'turn.done', text: 'Done.', meta: {} } }));
+  await page.locator('.agent-balloon').first().waitFor({ state: 'detached', timeout: 8000 });
+  await page.getByRole('button', { name: /^Parties/ }).click();
+  await page.getByRole('button', { name: 'Open Morning standup chat', exact: true }).click();
+  await page.getByText('It needs your OK before anything is sent.', { exact: false }).waitFor();
+  await page.waitForTimeout(800);
+  await shot('office-party');
   assert.deepEqual(errors, []);
   console.log('Branding and screenshot checks passed. All scenes use illustrative demo data.');
 } finally {
