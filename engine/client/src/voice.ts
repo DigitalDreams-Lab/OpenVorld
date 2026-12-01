@@ -554,3 +554,38 @@ export function stop() {
 export function toggleMute() { state.ptt ? set({ ptt: false, muted: false }) : set({ muted: !state.muted }); }
 /** Send what has been heard so far, without waiting for the end of the sentence. */
 export function sendNow() { current?.send(); }
+
+/**
+ * The first day of a vorld drafted from a link: the companion welcomes the founder and each member walks over and says who they are,
+ * out loud when the crew has voices (Settings > Voice and web), else as captions. Each introduction is also written into the all-hands
+ * chat, once. Talking (or stop()) ends it.
+ */
+export async function introduce(wid: string) {
+  const v = getState().vorld, crew: any[] = v?.crew ?? [];
+  if (!v || getState().vorldId !== wid || state.mode !== 'off') return;
+  const members = crew.filter((m) => m.role === 'agent' && String(m.intro ?? '').trim());
+  if (!members.length) return;
+  if (!config) await loadVoiceConfig().catch(() => {});
+  const gen = ++session, voiced = !!config?.speak.ready;
+  if (voiced) player();
+  const lines: Array<{ who: any; text: string }> = [];
+  const host = crew.find((c) => c.role === 'companion');
+  if (host && (v.vorld?.language ?? 'en') === 'en') lines.push({ who: host, text: `Welcome to ${v.vorld.name}! I am ${host.name}. Let me introduce your crew.` });
+  for (const m of members) lines.push({ who: m, text: String(m.intro) });
+  const ids = members.map((m) => m.id);
+  emit('summon', { ids });
+  try {
+    for (const l of lines) {
+      if (gen !== session) return;
+      set({ phase: 'speaking', saying: { who: l.who.name, text: spokenText(l.text).join(' ') } });
+      if (l.who.role === 'agent') void api(`/vorlds/${wid}/allhands/intro`, { body: { role: l.who.id } }).catch(() => {});
+      const t0 = Date.now();
+      await speak(l.text, l.who);
+      const rest = voiced ? 300 : 1800 + 45 * l.text.length - (Date.now() - t0);     // captions only: time to read them
+      if (rest > 0) await new Promise((r) => setTimeout(r, rest));
+    }
+  } finally {
+    if (gen === session) set({ phase: 'idle', saying: null });
+    setTimeout(() => emit('dismiss', { ids }), 2500);
+  }
+}

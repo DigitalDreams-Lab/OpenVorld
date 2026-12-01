@@ -12,6 +12,7 @@ import { officePlan } from './office.mjs';
 import { addCliDirs } from '../../tools/lib/cli-path.mjs';
 import { checkProject } from './benches.mjs';
 import { DATA_SCHEMA, isNewer, migrateDoc, newerMessage, schemaOf } from './schema.mjs';
+import { cleanGender, cleanLanguage, agentRows } from './voices.mjs';
 
 const core = loadPacks([path.join(REPO, 'packs', 'core')]);
 addCliDirs(core.byKind.providers?.providers?.bin_dirs);
@@ -79,6 +80,7 @@ function memberView(m, order, packs, theme, doc) {
     name: m.name || (role === 'companion' ? theme.companion?.name : null) || m.id,
     job: m.job || def.job || '',
     function: m.function || '',
+    gender: m.gender ?? null, intro: m.intro ?? '', objectives: Array.isArray(m.objectives) ? m.objectives : [],
     avatar: m.avatar ? String(m.avatar).replace(/^portrait_/, '') : null,
     voice: m.personality || (role === 'companion' ? theme.companion?.voice_style : theme.agent_voice) || 'a friendly voice',
     look: role === 'companion' ? { form: m.form ?? theme.companion?.form ?? 'creature', species: m.species ?? theme.companion?.species ?? 'bee' } : null,
@@ -163,6 +165,45 @@ function planOf(ctx) {
   return planScenery(defs, { seed: ctx.doc.seed ?? ctx.id, mood: ctx.doc.mood ?? 'auto', biome: ctx.doc.biome ?? 'auto', homes: ctx.crew.filter((c) => c.role !== 'companion').length });
 }
 
+// ---------- the profile ----------
+const textBlock = (v, n) => (typeof v === 'string' ? v.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : '');
+/** A member's objectives: a list, or one per line; at most 5 of 200 characters. */
+export const cleanObjectives = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : []).map((o) => str(String(o ?? '').replace(/^[-*•]\s*/, ''), 200)).filter(Boolean).slice(0, 5);
+/** A website as typed ("acme.com"), as an https URL, or '' when it is not one. */
+export function cleanWebsite(v) {
+  const s = str(v, 300); if (!s) return '';
+  try { const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') && !u.username && !u.password ? u.href : ''; } catch { return ''; }
+}
+/**
+ * The vorld's profile, as the form or Settings sent it: { website, slogan, mission, brief, brand: { colors, voice }, language }.
+ * Only the fields that were sent are returned, so an update leaves the others alone. Every crew member reads it (runner.mjs).
+ */
+export function cleanProfile(input = {}) {
+  const out = {};
+  if (input.website !== undefined) out.website = cleanWebsite(input.website);
+  if (input.slogan !== undefined) out.slogan = str(input.slogan, 120);
+  if (input.mission !== undefined) out.mission = str(input.mission, 400);
+  if (input.brief !== undefined) out.brief = textBlock(input.brief, 6000);
+  if (input.language !== undefined) out.language = cleanLanguage(input.language);
+  if (input.brand && typeof input.brand === 'object') {
+    out.brand = {};
+    if (input.brand.colors !== undefined) out.brand.colors = [...new Set((Array.isArray(input.brand.colors) ? input.brand.colors : []).map((c) => String(c).trim().toLowerCase()).filter((c) => /^#[0-9a-f]{6}$/.test(c)))].slice(0, 6);
+    if (input.brand.voice !== undefined) out.brand.voice = str(input.brand.voice, 200);
+  }
+  return out;
+}
+/** Write a cleaned profile into a vorld document: empty values are removed, so the file only holds what was given. */
+export function applyProfile(doc, profile) {
+  for (const k of ['website', 'slogan', 'mission', 'brief', 'language']) if (profile[k] !== undefined) { if (profile[k]) doc[k] = profile[k]; else delete doc[k]; }
+  if (profile.brand) {
+    const brand = { ...(doc.brand ?? {}), ...profile.brand };
+    if (!brand.colors?.length) delete brand.colors;
+    if (!brand.voice) delete brand.voice;
+    if (Object.keys(brand).length) doc.brand = brand; else delete doc.brand;
+  }
+  return doc;
+}
+
 // ---------- the crew ----------
 const BRAIN = (b) => (b && typeof b === 'object' ? { provider: str(b.provider, 40) || 'none', ...(str(b.model, 120) ? { model: str(b.model, 120) } : {}), ...(str(b.name, 40) ? { name: str(b.name, 40) } : {}) } : undefined);
 /** A clean crew member from client input (name, job, description, personality, brain, folder). */
@@ -177,6 +218,9 @@ export function cleanMember(input, taken, role = 'agent') {
   if (str(input.function, 400)) m.function = str(input.function, 400);
   if (str(input.personality, 200)) m.personality = str(input.personality, 200);
   if (str(input.avatar, 40)) m.avatar = str(input.avatar, 40).replace(/^portrait_/, '');
+  if (cleanGender(input.gender)) m.gender = cleanGender(input.gender);
+  if (str(input.intro, 300)) m.intro = str(input.intro, 300);
+  const objectives = cleanObjectives(input.objectives); if (objectives.length) m.objectives = objectives;
   if (role === 'companion') { m.form = ['robot', 'creature', 'person'].includes(input.form) ? input.form : 'creature'; if (m.form === 'creature') m.species = slug(input.species) || 'bee'; }
   const brain = BRAIN(input.brain); if (brain) m.brain = brain;
   return m;
@@ -184,7 +228,8 @@ export function cleanMember(input, taken, role = 'agent') {
 
 // ---------- creating a vorld ----------
 /**
- * Found a vorld from the onboarding form: { name, about, template, project, companion: {name, form, species, brain}, crew: [{name, job, function}], brain }.
+ * Found a vorld from the onboarding form: { name, about, template, project, companion: {name, form, species, brain}, crew: [{name, job, function,
+ * gender, intro, objectives}], brain }, and the profile drafted from a link or typed in (cleanProfile).
  * `project` is an existing folder the crew works on together; without one the vorld gets its own <vorld>/project.
  * The template adds its starter parties (members point at crew members by their index in the template's crew).
  */
@@ -209,10 +254,18 @@ export function createVorld(input) {
   const given = Array.isArray(input.crew) ? input.crew : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
   const bySlot = new Map();
   const crew = given.slice(0, 30).filter((c) => str(c?.name, 40)).map((c) => { const m = cleanMember({ brain, ...c }, taken); if (Number.isInteger(c.slot)) bySlot.set(c.slot, m.id); return m; });
+  // a member drafted with a gender wears a face of that gender (the first one not yet taken), unless a face was picked
+  const rows = agentRows(packs), worn = new Set(crew.map((m) => m.avatar).filter(Boolean));
+  for (const m of crew) {
+    if (m.avatar || !m.gender) continue;
+    const row = rows.find((r) => r.gender === m.gender && !worn.has(r.id)) ?? rows.find((r) => r.gender === m.gender);
+    if (row) { m.avatar = row.id; worn.add(row.id); }
+  }
   const dir = path.join(vorldsDir(), id);
   fs.mkdirSync(path.join(dir, 'workbenches'), { recursive: true });
   if (!project) fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
   const doc = { id, name, about: str(input.about, 400), ...(project ? { project } : {}), template: template.id ?? 'blank', ...(mode === 'office' ? { mode } : {}), theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
+  applyProfile(doc, cleanProfile(input));
   writeDoc(dir, doc);
   return { id, starters: (template.parties ?? []).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
 }
