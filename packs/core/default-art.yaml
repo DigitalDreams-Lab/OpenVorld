@@ -45,6 +45,21 @@ characters:
     - { id: agent_13,      for: agent }
     - { id: agent_14,      for: agent }
 
+
+# Office mode (defaults.yaml > modes): the same character rows drawn in office clothes (the companion row is the secretary,
+# a person), their portraits in the same 4x4 order, and the office cat. The office paints its own floor and furniture
+# (packs/core/art/office/office.png, desks.png, chairs.png), so it needs no world or buildings sheet.
+office:
+  characters: art/office/characters.png
+  portraits: art/office/portraits.png
+  sheets:
+    cat:   # walking toward the viewer, right, away (4 frames each), its idle poses, then walking down-right and up-right; the left-facing walks are these mirrored
+      file: art/office/cat.png
+      cols: 24
+      cells: [c_cat_down_0, c_cat_down_1, c_cat_down_2, c_cat_down_3, c_cat_right_0, c_cat_right_1, c_cat_right_2, c_cat_right_3,
+        c_cat_up_0, c_cat_up_1, c_cat_up_2, c_cat_up_3, c_cat_sit, c_cat_loaf, c_cat_sleep, c_cat_stretch,
+        c_cat_down_right_0, c_cat_down_right_1, c_cat_down_right_2, c_cat_down_right_3, c_cat_up_right_0, c_cat_up_right_1, c_cat_up_right_2, c_cat_up_right_3]
+
 sheets:
   portraits:   # same character row order, arranged left-to-right on a separate 4x4 grid
     file: art/default/portraits.png

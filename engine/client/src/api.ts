@@ -31,6 +31,16 @@ async function authenticatedFetch(url: string, options: RequestInit = {}) {
 }
 
 /** A default sprite sheet image (packs/core/art/default/<name>.png, or a pack that replaces it). */
+/** Office mode: the painted office, the desks or the chairs of a vorld, graded toward its brand colors. */
+export async function officeImage(vorld: string, asset: 'office' | 'desks' | 'chairs') {
+  const res = await authenticatedFetch(`/api/vorlds/${encodeURIComponent(vorld)}/office/${asset}`);
+  if (!res.ok) throw new Error('Office art unavailable'); return res.blob();
+}
+/** The vorld's logo, or null when it has none. */
+export async function vorldLogo(vorld: string): Promise<Blob | null> {
+  const res = await authenticatedFetch(`/api/vorlds/${encodeURIComponent(vorld)}/logo`, { cache: 'no-store' });
+  return res.ok ? res.blob() : null;
+}
 export async function artImage(name: string) {
   const res = await authenticatedFetch(`/api/art/${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error('Art unavailable'); return res.blob();

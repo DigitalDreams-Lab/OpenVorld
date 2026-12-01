@@ -6,6 +6,7 @@ import { memberOf, toast, useStore } from '../store';
 
 export function MemoryPanel({ id }: { id: string }) {
   const wid = useStore((s) => s.vorldId)!;
+  const place = useStore((s) => s.vorld?.theme?.private_place) || 'house';     // a house in a village, a locker in an office
   const c = memberOf(id);
   const base = `/vorlds/${wid}/crew/${id}/memory`;
   const [m, setM] = useState<any>(null);
@@ -17,7 +18,7 @@ export function MemoryPanel({ id }: { id: string }) {
   return (
     <section className="project-folder memory">
       <h3 className="section-title">Memory</h3>
-      <p className="muted small">What {c.name} keeps between chats, in their house on this computer. They add to it themselves; you can correct or remove anything.</p>
+      <p className="muted small">What {c.name} keeps between chats, in their {place} on this computer. They add to it themselves; you can correct or remove anything.</p>
       {m.notes.length === 0 && m.chats.length === 0 && <p className="muted small">Nothing remembered yet.</p>}
       {m.notes.map((n: any) => editing && editing.id === n.id
         ? <div key={n.id} className="pf-row"><input className="field grow" dir="auto" value={editing.text} maxLength={300} autoFocus onChange={(e) => setEditing({ id: n.id, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') void saveEdit(); if (e.key === 'Escape') setEditing(null); }} /><button className="btn small primary" onClick={saveEdit}>Save</button></div>
