@@ -1,4 +1,4 @@
-// Vorld settings: name and purpose, model endpoints (OpenAI-compatible; the key is read from an environment variable
+// Vorld settings: name and purpose, its profile (slogan, mission, brief, brand voice, colors and logo), model endpoints (OpenAI-compatible; the key is read from an environment variable
 // you name, never stored), the project folder, the workbenches folder, the writs you granted, and sound.
 import { IconButton } from './IconButton';
 import { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import { openAbout, APP_VERSION, BrandIcon } from './Brand';
 import { AddYourBrain } from './AddYourBrain';
 import { ServicesForm, useServices } from './Services';
 import { useBrainChoices } from './MemberSettings';
+import { LogoField, ProfileFields, profileOf } from './VorldProfile';
 
 /** The same test as the server's: a variable name is SHOUTED; anything else in the key box is a key (and is masked). */
 const looksLikeEnvName = (s: string) => /^[A-Z_][A-Z0-9_]{1,63}$/.test(String(s).trim());
@@ -23,6 +24,7 @@ export function Settings() {
   const vorld = useStore((s) => s.vorld);
   const [s, setS] = useState<any>(null);
   const [w, setW] = useState({ name: vorld.vorld.name, about: vorld.vorld.about });
+  const [vp, setVp] = useState(() => profileOf(vorld.vorld));
   const [profile, setProfile] = useState({ name: vorld.profile?.name ?? '', about: vorld.profile?.about ?? '' });
   const [saving, setSaving] = useState(false);
   const services = useServices();
@@ -45,7 +47,7 @@ export function Settings() {
       await api(`/vorlds/${wid}/settings`, { method: 'PUT', body: { providers } });
       await services.save();
       const savedProfile = await api('/profile', { method: 'PUT', body: profile });
-      const next = await api(`/vorlds/${wid}`, { method: 'PUT', body: w });
+      const next = await api(`/vorlds/${wid}`, { method: 'PUT', body: { ...w, ...vp } });
       const updated = { ...next, profile: savedProfile };
       setState({ vorld: updated, modal: null }); emit('vorld', updated); play('seal.approved');
     } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); }
@@ -62,6 +64,8 @@ export function Settings() {
         <h3>Vorld</h3>
         <label>Name<input className="field" dir="auto" value={w.name} maxLength={60} onChange={(e) => setW({ ...w, name: e.target.value })} /></label>
         <label>What it is for<textarea className="field" dir="auto" rows={2} value={w.about} maxLength={400} placeholder="The project, company or activity this vorld runs. Every crew member reads this." onChange={(e) => setW({ ...w, about: e.target.value })} /></label>
+        <ProfileFields value={vp} onChange={setVp} office={vorld.mode === 'office'} />
+        <LogoField vorld={wid} revision={vorld.vorld.logo_revision ?? ''} onSaved={(view) => { const updated = { ...view, profile: vorld.profile }; setState({ vorld: updated }); emit('vorld', updated); }} />
 
         <h3>Brains</h3>
         <p className="muted">Found on this computer: {s.detected.map((d: any) => d.label).join(', ') || 'no agent CLI'} <button className="link" onClick={async () => { const d = await api('/detect', { body: {} }).catch(() => null); if (d) setS({ ...s, detected: d }); }}>look again</button>. Pick each member's brain in their settings (⚙).</p>

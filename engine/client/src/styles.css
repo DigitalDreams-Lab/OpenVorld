@@ -679,3 +679,23 @@ select.field.small { padding-right: 26px; }
 .voice-caption.open { cursor: pointer; } .voice-caption.open:hover { background: color-mix(in srgb, var(--parchment) 80%, #fff); } .voice-caption.open:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .voice-dock.off .voice-btn.setup { width: 52px; height: 52px; background: #fffaf0; opacity: .85; } .voice-dock.off .voice-btn.setup svg { width: 22px; height: 22px; }
 @media (prefers-reduced-motion: reduce) { .voice-btn.listening, .voice-btn.speaking { animation: none; } }
+
+/* the vorld's profile: brand colors */
+.brand-colors { display: grid; gap: 4px; }
+.brand-colors .row { gap: 6px; align-items: center; }
+.brand-color { display: inline-flex; align-items: center; gap: 2px; }
+.brand-color input[type="color"] { width: 34px; height: 28px; padding: 0; border: 2px solid var(--ink); background: none; cursor: pointer; }
+
+/* start from a link: the steps of reading a site, then its logo */
+.from-link { display: grid; gap: 8px; }
+.drop-colors { display: flex; gap: 6px; margin: 2px 0 8px; }
+.drop-colors i { width: 22px; height: 22px; border: 2px solid var(--ink); animation: pop .3s ease-out both; }
+.drop-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.drop-steps li { display: flex; gap: 10px; align-items: flex-start; opacity: .45; transition: opacity .25s; }
+.drop-steps li.run, .drop-steps li.done, .drop-steps li.fail { opacity: 1; }
+.drop-steps li.done .drop-mark { color: #1d6b3a; } .drop-steps li.fail .drop-mark { color: var(--danger, #b3261e); }
+.drop-mark { width: 18px; text-align: center; font-weight: 800; flex: none; }
+.drop-label { display: grid; font-weight: 600; } .drop-label small { font-weight: 400; opacity: .75; overflow-wrap: anywhere; }
+.drop-logo-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.drop-logo { display: block; width: 56px; height: 56px; object-fit: contain; padding: 6px; background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
+.vorld-logo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
