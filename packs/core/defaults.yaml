@@ -5,3 +5,16 @@ home:
   env: OPENVORLD_HOME
   fallback: "~/.openvorld"             # vorlds and user packs live here, never in the repo
 theme: default                         # the theme a new vorld wears
+
+# How a vorld is shown, picked when it is founded (a vorld without `mode` is a village). Both modes run the same crew,
+# chats, parties, writs and memory; only the map, the art and the words differ. `theme` is the theme a new vorld of that
+# mode wears; the theme names the places on its map (`areas`).
+modes:
+  village:
+    label: Village
+    description: Each member lives in a house around the plaza, and parties meet at the Party Hall.
+    theme: default
+  office:
+    label: Office
+    description: Each member works at a desk, parties meet in the Meeting Room, and a secretary waits at the reception.
+    theme: office

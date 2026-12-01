@@ -18,6 +18,8 @@ places:
   plaza: the town square with the Party Hall
   founder: next to the founder
   home: your own home
+# How a place is written in the chat ("walks to the plaza"). {name} is the crew member whose home it is.
+labels: { plaza: the plaza, home: home, member: "{name}'s home" }
 
 emotes: [wave, cheer, bow, think, dance, shrug, wince]
 panels: [parties, deeds, settings]
@@ -58,3 +60,27 @@ commands:
   send_home: { roles: [agent, companion], phrase: 'sends {who} back to work', phrase_self: 'gets back to work', help: 'send crew members back to their homes: a name, a list of names or "all". {"do":"send_home","who":"all"}', help_agent: 'get back to work, home to your workbench (or send your party back): {"do":"send_home","who":"me"} or "party".' }
   point_to:  { roles: [companion],        phrase: 'points to {to}',       help: 'walk ahead and show the founder a place (same places as walk_to). {"do":"point_to","to":"well"}' }
   show:      { roles: [companion],        phrase: 'opens {panel}',        help: 'open a screen for the founder, only when they ask to see it: {panels}. {"do":"show","panel":"deeds"}' }
+
+# Office mode (defaults.yaml > modes): the same commands with office places, words and things to use. Merged over the above.
+modes:
+  office:
+    places:
+      plaza: the lobby in the middle of the office, by the Meeting Room
+      home: your own desk
+    labels: { plaza: the lobby, home: their desk, member: "{name}'s desk" }
+    # the office's things (engine/server/office.mjs > USABLE)
+    interactions:
+      coffee_bar:    { verb: brews a coffee at the coffee bar,   anim: gaze,  ms: 3200 }
+      fish_tank:     { verb: watches the fish in the aquarium,   anim: gaze,  ms: 3500 }
+      bookshelf:     { verb: browses the bookshelf,              anim: think, ms: 3000 }
+      printer:       { verb: picks up a printout,                anim: bow,   ms: 2200 }
+      sofa:          { verb: sinks into the lounge sofa,         anim: rest,  ms: 4500 }
+      coffee_table:  { verb: grabs a mug from the coffee table,  anim: bow,   ms: 2000 }
+      cat_bed:       { verb: checks on the office cat's bed,     anim: sniff, ms: 2200 }
+      reception:     { verb: chats at the reception desk,        anim: wave,  ms: 2500 }
+      meeting_table: { verb: spreads notes on the meeting table, anim: think, ms: 3000 }
+    commands:
+      walk_to:   { help: 'walk somewhere: {places}, a crew member by name (their desk), or a thing in the office: {props}. {"do":"walk_to","to":"coffee_bar"}' }
+      go_home:   { phrase: 'goes back to their desk', help: 'walk back to your desk. {"do":"go_home"}' }
+      gather:    { phrase: 'gathers {who} in the Meeting Room', phrase_self: 'heads to the Meeting Room', help: 'call crew members to the Meeting Room for a meeting. {"do":"gather","who":["Mira","Theo"]}', help_agent: 'meet in the Meeting Room (you, or your whole party): {"do":"gather","who":"party"}. Only in a party chat.' }
+      send_home: { help: 'send crew members back to their desks: a name, a list of names or "all". {"do":"send_home","who":"all"}', help_agent: 'get back to work at your desk (or send your party back): {"do":"send_home","who":"me"} or "party".' }

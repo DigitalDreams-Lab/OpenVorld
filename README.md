@@ -28,6 +28,8 @@ OpenVorld gives a project a place and its agents a presence. Your crew has names
 
 Use a vorld for a software project, a company, a content studio, or an activity you want help running. The files remain real files. The world helps you see who is doing what.
 
+**A village or an office.** When you found a vorld you pick how it looks. In a **village**, each member lives in a house around the plaza and parties meet at the Party Hall. In an **office**, each member works at a desk, parties meet around the table in the Meeting Room, a secretary waits at the reception and the crew takes breaks in the lounge. Both run the same crew, chats, parties and writs; the vorld list shows each one's badge.
+
 - **Assemble a crew.** Give each member a role, a personality, and a brain. Talk to them individually or bring them into a party.
 - **Work together in parties.** Give a group a goal. Members share a conversation, hand work to teammates with `@mentions`, answer all together when you write `@all`, share files through a folder of their own, and gather around you.
 - **Follow the work.** Read task balloons, inspect tool activity, and watch a member's browser preview when they use the web.
@@ -79,9 +81,9 @@ On macOS, build and install your own desktop copy with `npm run desktop:install`
 
 ### Your first vorld
 
-1. Create a vorld and choose a project folder. Start with a Software, Content, Business, or Blank template.
+1. Create a vorld, pick a village or an office, and choose a project folder. Start with a Software, Content, Business, or Blank template.
 2. Give your crew their brains in each member's settings.
-3. Form a party at the Party Hall, give it a goal, and start a shared task.
+3. Form a party at the Party Hall (the Meeting Room in an office), give it a goal, and start a shared task.
 4. Review access requests as they arrive and open the files your crew produces.
 
 Data lives in `~/.openvorld` by default, outside the app and repository. To choose another folder:

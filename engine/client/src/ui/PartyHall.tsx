@@ -20,7 +20,7 @@ export function PartyHall() {
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
       <div className="modal panel party-hall" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <header className="row between">
-          <h2>{editing ? (editing.id ? 'Edit party' : 'New party') : 'Party Hall'}</h2>
+          <h2>{editing ? (editing.id ? 'Edit party' : 'New party') : (vorld.theme?.buildings?.party_hall || 'Party Hall')}</h2>
           <span className="row">
             {editing && <button className="btn small" onClick={() => setState({ partyEdit: null })}>← All parties</button>}
             <IconButton icon="close" title="Close" onClick={close} />

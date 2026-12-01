@@ -1,0 +1,28 @@
+# The office theme (office mode): the default theme in office words. A desk instead of a house, the Meeting Room instead
+# of the Party Hall, and a secretary (a person) instead of a creature companion.
+kind: theme
+id: office
+extends: default
+version: 1
+label: Office
+
+companion: { name: Dot, job: Secretary, form: person, voice_style: "clear, warm and to the point" }
+agent_names: [Mira, Theo, Lena, Omar, Juno, Sana, Felix, Noor, Ravi, Elsa, Kai, Zara]
+
+buildings:
+  party_hall: Meeting Room
+
+areas:
+  home: desk
+  meeting: Meeting Room
+  lounge: lounge
+  entrance: reception
+
+private_place: locker
+
+hint: "WASD or click to walk · E to talk · your secretary waits at the reception · parties meet in the Meeting Room"
+
+strings:
+  scripted:
+    companion: "Hi, I am {name}, your secretary. I have no mind yet, so I can only say this: pick a brain for me in my settings (Claude Code, Codex or any OpenAI-compatible model) and I can really help. Meanwhile, open the Meeting Room and form a party."
+    options: ["Open the Meeting Room", "Open Settings"]

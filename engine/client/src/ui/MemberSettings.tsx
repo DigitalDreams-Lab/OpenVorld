@@ -3,7 +3,7 @@
 import { IconButton } from './IconButton';
 import { useEffect, useState } from 'react';
 import { api, artImage } from '../api';
-import { emit, memberOf, setState, toast, useStore } from '../store';
+import { emit, getState, memberOf, setState, toast, useStore } from '../store';
 import { play } from '../audio/sfx';
 import { loadGenerated } from '../game/pixels';
 import { Portrait } from './Portrait';
@@ -59,7 +59,7 @@ export function MemberSettings({ id }: { id: string }) {
     } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); }
   };
   const remove = async () => {
-    if (!(await confirm({ title: `Remove ${c.name}?`, body: `${c.name} leaves the crew and loses every writ you granted. Their house and workbench folders stay on your disk.`, ok: 'Remove', danger: true }))) return;
+    if (!(await confirm({ title: `Remove ${c.name}?`, body: `${c.name} leaves the crew and loses every writ you granted. Their ${getState().vorld?.theme?.private_place || 'house'} and workbench folders stay on your disk.`, ok: 'Remove', danger: true }))) return;
     try {
       const w = await api(`/vorlds/${wid}/crew/${id}`, { method: 'DELETE' });
       await loadGenerated(w.art.atlas, (name) => artImage(name));

@@ -54,7 +54,8 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const m = ctx.member(id);
   const crew = ctx.crew.filter((c) => c.id !== id).map((c) => `${c.name} (${c.job}${c.function ? `: ${c.function}` : ''})`).join('; ') || 'nobody yet';
   const vars = { name: m.name, job: m.job, function: m.function || 'whatever the founder asks', voice: m.voice, vorld: ctx.doc.name, about: ctx.doc.about || 'not described yet', crew,
-    project: projectOf(ctx).path, workbench: benchOf(ctx, id, benchId).path };
+    project: projectOf(ctx).path, workbench: benchOf(ctx, id, benchId).path,
+    meeting: ctx.theme?.areas?.meeting ?? 'Party Hall', place: ctx.mode === 'office' ? 'an office' : 'a village' };
   const base = String(m.prompt).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
   // every workbench the founder chose is open to the member in every chat; the chat's own bench is where it starts
   const mine = benchesOf(ctx, id).filter((b) => b.chosen), active = benchOf(ctx, id, benchId);

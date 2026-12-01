@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.22.0 - 2026-12-01
+
+- Village or office: pick how a vorld looks when you found it. The office (from TeamDrop) gives each member a desk, parties meet in the Meeting Room, a secretary waits at the reception; the vorld list shows each one's badge
+
 ## 0.21.1 - 2026-11-24
 
 - Opening a vorld is much faster: the character sheet pages are cut from one decode with a quick encoder (about 5 s down to under 1 s) and ready at start-up, the sprite sheets download and decode side by side with createImageBitmap, and a loading screen shows instead of a black page
