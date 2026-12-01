@@ -71,6 +71,8 @@ export class Game {
 }
 
 const games = new Map();
+/** Forget a deleted vorld's game. */
+export const forgetGame = (dir) => games.delete(dir);
 /** One Game per vorld (the state stays in memory; a reloaded context just replaces what it reads rules from). */
 export function gameFor(ctx) {
   let g = games.get(ctx.dir);
