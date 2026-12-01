@@ -1,12 +1,12 @@
-version: 0.21.1
+version: 0.27.1
 files:
-  - url: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.21.1/OpenVorld-0.21.1-win-x64.exe
-    sha512: 8Sb72+DBeuHcCDoB9XZRMSLFe6ZILFXMPGUTmhiRBublMJn4cbRTx/sJqVIxls1ddyFqu8DBzisG4kHyStcwqg==
-    size: 177415748
-path: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.21.1/OpenVorld-0.21.1-win-x64.exe
-sha512: 8Sb72+DBeuHcCDoB9XZRMSLFe6ZILFXMPGUTmhiRBublMJn4cbRTx/sJqVIxls1ddyFqu8DBzisG4kHyStcwqg==
-releaseNotes: "- Opening a vorld is much faster: the character sheet pages are
-  cut from one decode with a quick encoder (about 5 s down to under 1 s) and
-  ready at start-up, the sprite sheets download and decode side by side with
-  createImageBitmap, and a loading screen shows instead of a black page"
-releaseDate: 2026-11-24T11:56:28.232Z
+  - url: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.27.1/OpenVorld-0.27.1-win-x64.exe
+    sha512: xa7cYDxPHcSUFjJ8WG8AsJ6jhMz6bwIDqe4Uark87XoK2oOHEhhQDWySgX2JwfXBGDWab3OzF5Mpc5wsKOghaQ==
+    size: 188912376
+path: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.27.1/OpenVorld-0.27.1-win-x64.exe
+sha512: xa7cYDxPHcSUFjJ8WG8AsJ6jhMz6bwIDqe4Uark87XoK2oOHEhhQDWySgX2JwfXBGDWab3OzF5Mpc5wsKOghaQ==
+releaseNotes: "- README shows the office: a village and an office side by side,
+  a party in each, and the new vorld form with the Village or Office choice. The
+  screenshot script builds an office demo world (Launch Studio HQ) and points at
+  parties by name now that every vorld has an all-hands room."
+releaseDate: 2026-12-01T19:15:52.070Z
