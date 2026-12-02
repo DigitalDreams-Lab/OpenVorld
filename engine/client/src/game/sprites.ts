@@ -72,6 +72,11 @@ export function makeWorldArt(scene: Phaser.Scene, plan: any, art: any) {
   return { groundScale };
 }
 
+/** All lamp and crystal glows are drawn at this one depth, above the world and below the name labels. Additive glows sitting
+ * at their own lamp's depth were interleaved with ordinary sprites, and every switch of blend mode ended a draw batch: 32
+ * glows cost about 16 ms a frame on a phone GPU. At one depth they are drawn together in a single batch. */
+export const GLOW_DEPTH = 9000;
+
 /** One block of a home, placed on the home's grid (x right, y up from the ground line), in pixels. */
 export type HouseBlock = { tex: string; x: number; y: number; overlay: boolean; part: string; flip: boolean };
 export type HouseBuild = { blocks: HouseBlock[]; size: HomeSize; cols: number; rows: number; block: number };

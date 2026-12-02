@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { emit, on } from '../store';
 import { play } from '../audio/sfx';
 import { TEX, CHAR_TEX, BEE_SCALE } from './pixels';
-import { makeBuilding, makeMember, makePillar, makeWorldArt } from './sprites';
+import { GLOW_DEPTH, makeBuilding, makeMember, makePillar, makeWorldArt } from './sprites';
 import { companionOf, generatedRevision, movementDirection, walkFrame, IDLE_FRAME, type Direction } from './pixels';
 import { homeGeometry, propGeometry } from './geometry';
 import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
@@ -249,7 +249,7 @@ export class VorldScene extends Phaser.Scene {
       if (def.glow) {
         // a soft halo over lamps and crystals
         const col = this.glowColor(defs.biomes[plan.biome], pal);
-        this.add.image(x, y - img.displayHeight * 0.75, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(Phaser.Display.Color.HexStringToColor(col).color).setScale(0.5 + 0.35 * def.glow).setAlpha(0.35).setDepth(y + 1);
+        this.add.image(x, y - img.displayHeight * 0.75, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(Phaser.Display.Color.HexStringToColor(col).color).setScale(0.5 + 0.35 * def.glow).setAlpha(0.35).setDepth(GLOW_DEPTH);
       }
     }
     this.ambient(plan.particles, pal);

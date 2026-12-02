@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.29.4 - 2026-12-02
+
+- Phone: lamp and crystal glows draw in one batch, so the map runs at 60 fps instead of 30
+
 ## 0.29.3 - 2026-12-02
 
 - Phone: compact chat with a + tray, one-line toolbar, even padding, voice and endpoint rows, and a setting to hide the map hint
