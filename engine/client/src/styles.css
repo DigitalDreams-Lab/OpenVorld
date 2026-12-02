@@ -223,7 +223,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .cb-work { position: absolute; bottom: -4px; right: -6px; font-size: 12px; line-height: 1; animation: blink .5s steps(1) infinite; }
 @keyframes blink { to { visibility: hidden; } }
 
-@media (max-width: 640px) { .crew-bar { top: auto; bottom: 48px; flex-direction: row; max-width: calc(100% - 24px); overflow-x: auto; } .hud { flex-wrap: wrap; } }
+@media (max-width: 640px) { .crew-bar { top: auto; bottom: 48px; flex-direction: row; max-width: calc(100% - 24px); overflow-x: auto; } }
 
 .dialogue.wide { width: min(1040px, 96vw); max-height: calc(100vh - 200px); }
 
@@ -671,7 +671,14 @@ select.field.small { padding-right: 26px; }
 .composer-actions .btn.hangup { background: var(--danger); color: #fff; } .composer-actions .btn.on-mute { background: var(--clay); color: #fff; } .composer-actions .btn svg { margin-right: 4px; }
 .voice-status { opacity: 1; } .voice-status b { color: var(--lapis); }
 .composer.calling textarea { cursor: default; }
-@media (max-width: 640px) { .hud { flex-direction: column; gap: 8px; } .hud-right { order: -1; margin-left: auto; } .hud-left { min-width: 0; align-self: stretch; } }
+/* Phone: stack the profile card under the buttons. The column must not wrap, or the cards stretch to the widest
+   item and a button row wider than the screen pushes the profile card off the right edge with it. */
+@media (max-width: 640px) {
+  .hud { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+  .hud-right { order: -1; margin-left: auto; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .hud-left { min-width: 0; max-width: 100%; align-self: stretch; box-sizing: border-box; }
+  .hud-title { max-width: 100%; }
+}
 .party-item.all-hands { border-style: solid; background: color-mix(in srgb, var(--parchment) 70%, #fffaf0); }
 .voice-mute { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--ink); background: #fffaf0; color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 var(--ink), 0 6px 14px rgba(0,0,0,.35); }
 .voice-mute svg { width: 30px; height: 30px; } .voice-mute:hover { transform: translateY(-1px); }
