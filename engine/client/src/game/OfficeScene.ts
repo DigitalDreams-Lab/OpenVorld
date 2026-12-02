@@ -185,6 +185,7 @@ export class OfficeScene extends Phaser.Scene {
       play('ui.click');
       const lines = ['Purrrr… ♥', 'Meow! ♪', 'Mrrp?', '*stretches* ♥', 'Prrrr…'];
       const line = lines[this.catReaction++ % lines.length];
+      this.tweens.killTweensOf(this.cat);                       // a hop into the bed that is still going must not drag it back
       this.catSleeping = false; this.catToBed = false; this.catOnBed = false; this.catStretchUntil = this.walkT + 1100;
       emit('speech', { role: 'cat', text: line, ms: 1800 });
       this.particles(this.cat.x, this.cat.y - 10, 0xff88aa, 7, 12);
@@ -1167,10 +1168,14 @@ export class OfficeScene extends Phaser.Scene {
       const dx = this.catTarget.x - this.cat.x, dy = this.catTarget.y - this.cat.y, d = Math.hypot(dx, dy);
       const step = 36 * dt / 1000;
       if (d <= step || !this.walkable(this.cat.x + (dx / d) * step, this.cat.y + (dy / d) * step)) {
-        if (d <= step) { this.cat.x = this.catTarget.x; this.cat.y = this.catTarget.y; }
+        const arrived = d <= step;
+        if (arrived) { this.cat.x = this.catTarget.x; this.cat.y = this.catTarget.y; }
         this.catTarget = null;
         const bed = this.plan.cat_bed;
-        if (this.catToBed && bed) {
+        if (this.catToBed && bed && !arrived && Math.hypot(this.cat.x - bed.front.x * T, this.cat.y - bed.front.y * T) > 12) {
+          // the way to the bed was blocked: no nap and no jump across the room, it simply gives up and does something else
+          this.catToBed = false; this.catRest = 900;
+        } else if (this.catToBed && bed) {
           // it hops into the bed and settles for a long nap (about half a minute to a minute), breathing slowly
           this.catToBed = false; this.catOnBed = true; this.catSleeping = true; this.catDir = 'down';
           this.tweens.add({ targets: this.cat, x: bed.x * T, y: bed.y * T, duration: 420, ease: 'Sine.InOut' });

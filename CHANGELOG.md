@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.29.0 - 2026-12-02
+
+- The secretary (the companion) can suggest a hire: ask it to hire someone and the New agent form opens filled in with a name, a job and what they do; nothing is created until you press Create. Also fixes the office cat jumping across the room when its way to the bed was blocked.
+
 ## 0.28.6 - 2026-12-02
 
 - The All hands row in the Party Hall shows as soon as anyone is in the vorld, so with no agents yet you can open the conversation you had with the companion; it was hidden until the first agent joined.

@@ -68,6 +68,15 @@ test('commands are checked: roles, the map, the crew, limits and plain text', as
   assert.equal(comp.commands.filter((x) => x.do === 'show').length, 1, 'only real screens');
 });
 
+test('the companion can suggest a hire (a name and a job, one at a time); agents cannot', async () => {
+  const { ctx, companion, agents } = vorld();
+  const r = prepareCommands(ctx, companion, [{ do: 'hire', name: 'Mira <b>Soto</b>', job: 'Marketing lead', function: 'Plans the launch posts.' }, { do: 'hire', name: 'Second', job: 'Writer' }, { do: 'hire', name: 'NoJob' }]);
+  assert.deepEqual(r.commands.map((x) => [x.do, x.name, x.job, x.function]), [['hire', 'Mira Soto', 'Marketing lead', 'Plans the launch posts.']], 'tags removed, the first hire only');
+  assert.equal(r.commands[0].label, 'suggests hiring Mira Soto');
+  assert.ok(r.dropped.some((d) => /one person at a time/.test(d)) && r.dropped.some((d) => /name and a job/.test(d)));
+  assert.ok(prepareCommands(ctx, agents[0].id, [{ do: 'hire', name: 'X', job: 'Y' }]).dropped.some((d) => /not for agents/.test(d)));
+});
+
 test('an agent calls and sends home only itself and its party (write access, not admin); the companion reaches everyone', async () => {
   const { ctx, companion, agents } = vorld();
   const [a, b, c] = agents, solo = {}, party = { party: [a.id, b.id] };

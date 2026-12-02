@@ -32,7 +32,7 @@ export function CrewBar() {
         ))}
         <button className="cb-item cb-add" title="Add an agent" onClick={() => { play('ui.open'); setState({ modal: 'add' }); }}>+</button>
       </nav>
-      {modal === 'add' && <AddAgent onClose={() => setState({ modal: null })} />}
+      {modal === 'add' && <AddAgent onClose={() => setState({ modal: null, hire: null })} />}
     </>
   );
 }
@@ -43,10 +43,11 @@ function AddAgent({ onClose }: { onClose: () => void }) {
   const comp = vorld.crew.find((c: any) => c.role === 'companion');
   const agents = (vorld.crew ?? []).filter((c: any) => c.role === 'agent');
   const defaultAvatar = `agent_${(agents.length % 14) + 1}`;
+  const hire = useStore((s) => s.hire);                          // a hire the companion suggested
   const [f, setF] = useState({
-    name: '',
-    job: '',
-    function: '',
+    name: hire?.name ?? '',
+    job: hire?.job ?? '',
+    function: hire?.function ?? '',
     avatar: defaultAvatar,
     brain: { provider: comp?.brain?.provider ?? 'none', name: comp?.brain?.name, model: comp?.brain?.model ?? '' },
   });
@@ -69,7 +70,7 @@ function AddAgent({ onClose }: { onClose: () => void }) {
       const trimmedFolder = folder.trim();
       const w = await api(`/vorlds/${wid}/crew`, { body: { ...f, ...(trimmedFolder ? { bench: trimmedFolder } : {}) } });
       await loadGenerated(w.art.atlas, (name) => artImage(name));
-      setState({ vorld: w, talkingTo: w.added, modal: null });
+      setState({ vorld: w, talkingTo: w.added, modal: null, hire: null });
       emit('vorld', w);
       play('seal.approved');
     }
