@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.4 - 2026-12-02
+
+- Talking out loud to a vorld with no crew yet works: the companion is the all-hands room until agents join, instead of the error "the crew has no agents yet".
+
 ## 0.28.3 - 2026-12-02
 
 - In an office the companion is called the secretary in its panel, its settings and the new-agent note; the theme's own word is used, so a village still says companion.

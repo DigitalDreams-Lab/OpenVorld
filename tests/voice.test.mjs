@@ -129,6 +129,17 @@ test('the all-hands room: one per vorld, every agent in it, and it cannot be del
   assert.throws(() => deleteParty(ctx, room.party.id), /stays/);
 });
 
+test('a vorld with no crew yet can still be talked to out loud: the companion is the all-hands room', async (t) => {
+  await startServer(t);
+  const solo = await newVorld({ name: 'Solo Voice', crew: [] });
+  const room = (await call('GET', `${solo.root}/allhands`)).data;
+  assert.equal(room.members.length, 1, 'just the companion');
+  const said = await call('POST', `${solo.root}/voice/say`, { text: 'hello there, anyone?' });
+  assert.equal(said.status, 200);
+  assert.equal(said.data.mode, 'team');
+  assert.ok(room.members.includes(said.data.who?.[0] ?? room.members[0]));
+});
+
 test('the API: voice config, a voice chat with one member, a move with words of the mode, and the crew', async (t) => {
   await startServer(t);
   reset();
