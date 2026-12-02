@@ -85,7 +85,7 @@ function vorldView(ctx) {
         brain: c.brain ?? null, brain_label: b.provider === 'none' ? null : `${b.label}${b.model ? ' · ' + b.model : ''}`, working: working.has(c.id),
         benches: benchesOf(ctx, c.id) };
     }),
-    theme: { palette: ctx.theme.palette ?? {}, buildings: ctx.theme.buildings ?? {}, strings: ctx.theme.strings ?? {}, areas: ctx.theme.areas ?? {}, hint: ctx.theme.hint ?? '', private_place: ctx.theme.private_place ?? 'house' },
+    theme: { palette: ctx.theme.palette ?? {}, companion: ctx.theme.companion ?? {}, buildings: ctx.theme.buildings ?? {}, strings: ctx.theme.strings ?? {}, areas: ctx.theme.areas ?? {}, hint: ctx.theme.hint ?? '', private_place: ctx.theme.private_place ?? 'house' },
     interactions: { reactions: ctx.interactions.reactions ?? {}, chat: ctx.interactions.agent?.chat ?? {} },
     permissions: { answers: k.permissions?.permissions?.answers ?? [], capabilities: Object.fromEntries(Object.entries(k.permissions?.permissions?.capabilities ?? {}).map(([id, c]) => [id, { label: c.label ?? id, risk: c.risk ?? 'medium', seal: c.seal ?? null }])) },
     benches: { base: benchBase(ctx).path, custom: benchBase(ctx).custom },

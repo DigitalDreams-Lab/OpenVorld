@@ -1,6 +1,6 @@
 // Talking to one crew member: their chats (newest first) and the open conversation.
 import { api } from '../api';
-import { emit, memberOf, openBrowserModal, setState, toast, useStore } from '../store';
+import { companionWord, emit, memberOf, openBrowserModal, setState, toast, useStore } from '../store';
 import { IconButton } from './IconButton';
 import { toggleWidePanel, useWidePanel } from './widePanel';
 import { play } from '../audio/sfx';
@@ -13,7 +13,7 @@ import { startCall, stop as stopVoice, useVoice, useVoiceConfig } from '../voice
 export function MemberPanel({ id }: { id: string }) {
   const wid = useStore((s) => s.vorldId)!;
   const wide = useWidePanel();
-  useStore((s) => s.vorld);
+  const vorld = useStore((s) => s.vorld);
   const m = memberOf(id);
   const path = `/vorlds/${wid}/threads`;
   const chats = useChatThreads(wid, `${path}?role=${encodeURIComponent(id)}`, path, { role: id });
@@ -32,7 +32,7 @@ export function MemberPanel({ id }: { id: string }) {
         <Portrait role={id} size={64} />
         <div className="cp-who">
           <div className="cp-name" dir="auto" title={m.name}>{m.name}</div>
-          <div className="cp-job"><span className="job-tag" dir="auto">{m.role === 'companion' ? 'Companion' : m.job || 'Agent'}</span></div>
+          <div className="cp-job"><span className="job-tag" dir="auto">{m.role === 'companion' ? companionWord(vorld) : m.job || 'Agent'}</span></div>
           <div className="cp-meta"><span className="brain">{m.brain_label ?? 'no brain yet'}</span></div>
         </div>
         <div className="cp-actions">

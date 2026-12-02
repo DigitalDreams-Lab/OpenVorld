@@ -2,7 +2,7 @@
 import { IconButton } from './IconButton';
 import { useState } from 'react';
 import { api, artImage } from '../api';
-import { emit, setState, toast, useStore } from '../store';
+import { companionWord, emit, setState, toast, useStore } from '../store';
 import { play } from '../audio/sfx';
 import { loadGenerated } from '../game/pixels';
 import { Portrait } from './Portrait';
@@ -79,7 +79,7 @@ function AddAgent({ onClose }: { onClose: () => void }) {
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={onClose}>
       <form className="modal panel add-agent" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <header className="row between"><h2>New agent</h2><IconButton icon="close" title="Close" onClick={onClose} /></header>
-        <p className="muted">An agent is a name, a job title and a job description. It uses your companion's brain unless you pick another.</p>
+        <p className="muted">An agent is a name, a job title and a job description. It uses your {companionWord(vorld).toLowerCase()}'s brain unless you pick another.</p>
         <div className="add-agent-face-row">
           <div className="add-agent-preview">
             <Portrait avatar={f.avatar} size={54} />
