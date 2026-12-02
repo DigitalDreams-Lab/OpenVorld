@@ -58,7 +58,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .settings-about { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }
 .settings-about p { min-width: 0; overflow-wrap: anywhere; }
 .settings-about .link { white-space: nowrap; }
-.about-dialog { width: min(440px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 24px 30px; color: var(--ink); text-align: center; overflow: auto; }
+.about-dialog { width: min(440px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); padding: 24px 30px; color: var(--ink); text-align: center; overflow: auto; }
 .about-dialog::backdrop { background: #11191cba; }
 .about-dialog header { margin: -6px -12px 18px 0; }
 .eyebrow { font-size: 10px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; opacity: .65; }
@@ -66,7 +66,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .about-version { font-size: 12px; opacity: .65; margin: 3px 0 20px; }
 .about-tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 18px; }
 .about-tabs .chip.on { background: var(--gold); }
-.about-changelog { max-height: min(320px, 38vh); overflow-y: auto; overscroll-behavior: contain; text-align: left; margin: 0 -8px 20px; padding: 0 8px; font-size: 13px; line-height: 1.6; }
+.about-changelog { max-height: min(320px, 38dvh); overflow-y: auto; overscroll-behavior: contain; text-align: left; margin: 0 -8px 20px; padding: 0 8px; font-size: 13px; line-height: 1.6; }
 .about-changelog details { border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); padding: 10px 0; }
 .about-changelog summary { cursor: pointer; }
 .about-changelog time { float: right; font-size: 11px; opacity: .65; }
@@ -78,9 +78,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .about-facts span + span { border-left: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); padding-left: 12px; }
 .about-dialog a { text-decoration: none; }
 .about-credit { font-size: 10px; opacity: .6; margin: 22px 0 0; }
-@media (max-height: 760px) { .title-card > .brand-icon { width: 64px; height: 64px; } .title-card { padding-top: 22px; } .title-card .vorld-list { max-height: 24vh; } }
+@media (max-height: 760px) { .title-card > .brand-icon { width: 64px; height: 64px; } .title-card { padding-top: 22px; } .title-card .vorld-list { max-height: 24dvh; } }
 @media (max-width: 540px) { .settings-about { flex-direction: column; align-items: flex-start; gap: 0; } }
-.vorld-list { display: grid; gap: 8px; margin-bottom: 16px; max-height: 40vh; overflow: auto; }
+.vorld-list { display: grid; gap: 8px; margin-bottom: 16px; max-height: 40dvh; overflow: auto; }
 .vorld-item { display: grid; text-align: left; padding: 10px 12px; border: 2px solid var(--ink); background: #fffaf0; cursor: pointer; }
 .vorld-item:hover { background: color-mix(in srgb, var(--gold) 30%, #fffaf0); }
 .vorld-name { font-size: calc(19px * var(--display-scale)); font-weight: 600; } .vorld-sub { font-size: 13px; opacity: .7; }
@@ -88,11 +88,11 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 /* onboarding */
 .onboarding { height: 100%; display: grid; grid-template-rows: auto 1fr; background: linear-gradient(var(--ink), color-mix(in srgb, var(--lapis) 50%, var(--ink))); padding: 16px; }
 
-.dialogue { width: min(680px, 94vw); padding: 18px 20px; display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 230px); }
+.dialogue { width: min(680px, 94vw); padding: 18px 20px; display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 230px); }
 
 .dialogue > .row.end, .dialogue > .error { flex: none; }
 .onboarding { overflow: hidden; }
-@media (max-height: 780px) { .dialogue { max-height: calc(100vh - 150px); } }
+@media (max-height: 780px) { .dialogue { max-height: calc(100dvh - 150px); } }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; } .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .form { display: grid; gap: 8px; } .form-row { display: grid; grid-template-columns: 160px 1fr; align-items: center; gap: 10px; text-transform: capitalize; }
 
@@ -203,7 +203,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 
 /* modals */
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 20; }
-.modal { width: min(940px, 94vw); max-height: 88vh; overflow: auto; overscroll-behavior: contain; padding: 16px 18px; }
+.modal { width: min(940px, 94vw); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; padding: 16px 18px; }
 .modal.request-dialog { width: min(640px, 94vw); color: var(--ink); }
 .request-dialog::backdrop { background: #11191cba; }
 .request-dialog .writ-card { margin-bottom: 0; }
@@ -225,7 +225,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 
 @media (max-width: 640px) { .crew-bar { top: auto; bottom: 48px; flex-direction: row; max-width: calc(100% - 24px); overflow-x: auto; } }
 
-.dialogue.wide { width: min(1040px, 96vw); max-height: calc(100vh - 200px); }
+.dialogue.wide { width: min(1040px, 96vw); max-height: calc(100dvh - 200px); }
 
 .small { font-size: 13px; } .field.small { padding: 3px 6px; font-size: 13px; } .chip { border: 2px solid var(--ink); padding: 1px 6px; font-size: 13px; background: #fffaf0; }
 .cp-actions { display: flex; flex-direction: column; gap: 2px; }
@@ -515,7 +515,7 @@ select.field.small { padding-right: 26px; }
 .mp-browser-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* big in-app interactive browser modal */
-.browser-modal { width: min(1080px, 94vw); max-height: 92vh; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.browser-modal { width: min(1080px, 94vw); max-height: 92dvh; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
 .bm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .bm-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .bm-badge.live { background: color-mix(in srgb, var(--gold) 40%, #fffaf0); font-weight: 600; }
@@ -526,7 +526,7 @@ select.field.small { padding-right: 26px; }
 .bm-banner.warn { border-color: #b45309; background: #fff7ed; color: #7c2d12; font-weight: 600; }
 .bm-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: #171c24; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; outline: none; }
 .bm-stage.interactive:focus-visible, .bm-stage.interactive:focus { box-shadow: 0 0 0 2px var(--gold); }
-.bm-img { display: block; max-width: 100%; max-height: calc(92vh - 180px); width: auto; height: auto; aspect-ratio: 1024 / 640; object-fit: contain; background: white; cursor: zoom-in; user-select: none; }
+.bm-img { display: block; max-width: 100%; max-height: calc(92dvh - 180px); width: auto; height: auto; aspect-ratio: 1024 / 640; object-fit: contain; background: white; cursor: zoom-in; user-select: none; }
 .bm-stage.interactive .bm-img { cursor: pointer; }
 .bm-empty { color: var(--parchment); padding: 48px 20px; text-align: center; font-size: 14px; opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .agent-balloon .ab-state::before { animation: none; } }
@@ -713,3 +713,55 @@ select.field.small { padding-right: 26px; }
 
 .from-link .pf-row { flex-wrap: wrap; row-gap: 6px; } .from-link .pf-row .field.grow { flex: 1 1 150px; min-width: 150px; width: auto; }
 .from-link .drop-model { flex: 0 0 116px; width: 116px; min-width: 0; padding: 7px 24px 7px 8px; font-size: 13px; }
+
+/* ---- phone layout: the dialogs and panels fit a narrow screen ---- */
+@media (max-width: 640px) {
+  .modal { padding: 14px 14px; max-height: 92dvh; }
+  .member-settings { padding: 16px 14px; }
+  .member-settings header h2 { font-size: 21px; }
+  .cs-grid, .member-settings .cs-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 12px; }
+  .cs-fields .row { flex-wrap: wrap; }
+  .cs-fields .row > .grow { flex: 1 1 140px; min-width: 0; }
+  .member-settings .modal-foot { flex-wrap: wrap; gap: 10px; }
+
+  /* 16px text in a field stops iOS from zooming the page when you tap it */
+  .field, select.field, textarea.field, .modal input, .modal select, .modal textarea { font-size: 16px; }
+
+  /* model endpoint: the name and Remove share the first line, the URL and the key get a full line each */
+  .endpoint.endpoint-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .endpoint.endpoint-row > b { grid-column: 1; grid-row: 1; }
+  .endpoint.endpoint-row > button { grid-column: 2; grid-row: 1; }
+  .endpoint.endpoint-row > input, .endpoint.endpoint-row > .key-box { grid-column: 1 / -1; }
+  .form-row { grid-template-columns: 96px minmax(0, 1fr); }
+
+  /* folder picker: the path gets room, the button drops to the next line when it must */
+  .fp-bar { flex-wrap: wrap; }
+  .fp-path { flex: 1 1 150px; }
+
+  /* toasts sit at the top so they never cover the message box; they ignore taps */
+  .toasts { left: 8px; right: 8px; top: 8px; bottom: auto; justify-items: stretch; }
+  .toast { min-width: 0; max-width: none; }
+
+  /* the walking hint spans the bottom, with the crew bar above it */
+  .hint { left: 12px; right: 12px; transform: none; text-align: center; font-size: 13px; }
+  .crew-bar { bottom: 66px; }
+}
+
+/* very narrow phones: the action icons sit beside the portrait, the name and tags get the full width below */
+@media (max-width: 360px) {
+  .cp-head { grid-template-columns: 64px minmax(0, 1fr); grid-template-areas: "face acts" "who who"; row-gap: 6px; }
+  .cp-head > .portrait { grid-area: face; }
+  .cp-head > .cp-actions { grid-area: acts; justify-self: end; margin: 0; }
+  .cp-head > .cp-who { grid-area: who; }
+}
+
+/* touch screens: bigger tap targets */
+@media (pointer: coarse) {
+  .icon-btn { width: 40px; height: 40px; }
+  .btn.thread-add { width: 40px; height: 40px; }
+  .thread-tab { height: 40px; }
+  .btn.small { padding: 7px 12px; }
+  .chip { padding: 5px 10px; }
+  .link-btn { padding: 6px 0; }
+  .cb-item { padding: 4px; } .cb-item.cb-add { width: 40px; height: 40px; padding: 0; }
+}
