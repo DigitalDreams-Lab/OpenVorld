@@ -577,7 +577,6 @@ export class OfficeScene extends Phaser.Scene {
     if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if (this.near) this.tryTalk(this.near);
     else if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.terminal.x, this.terminal.y) < 30) { play('ui.open'); emit('parties'); }
-    else if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.helper.x, this.helper.y) < 30) emit('talk', this.companionId);
   }
 
   /** What a character says out loud is a balloon over its head, drawn with the other balloons (ui/AgentBalloons) so they stack instead of covering each other. */
@@ -1465,13 +1464,16 @@ export class OfficeScene extends Phaser.Scene {
     this.helper.setDepth(this.helper.y);
     const followers = [...this.npcs.values()].filter((n) => n.mode === 'summoned' || (n.mode === 'task' && n.base === 'summoned')).map((n) => n.id).join(',');
     if (followers !== this.followersKey) { this.followersKey = followers; emit('following', followers ? followers.split(',') : []); }
+    // the secretary is a member to talk to too: it gets the same "E · name" prompt when it is the closest
+    const dc = this.helper.visible ? Phaser.Math.Distance.Between(this.player.x, this.player.y, this.helper.x, this.helper.y) : Infinity;
+    if (dc < 36 * sp && (!best || dc < bestD)) best = this.companionId;
     if (best !== this.near) {
       this.near = best;
       emit('near', best);
     }
     if (best) {
-      const n = this.npcs.get(best)!;
-      this.prompt.setVisible(true).setPosition(n.sprite.x, n.sprite.y - n.sprite.displayHeight - 4).setText(`E · \u2068${n.data.name}\u2069`);
+      const n = this.npcs.get(best), who = n ? { x: n.sprite.x, y: n.sprite.y - n.sprite.displayHeight - 4, name: n.data.name } : { x: this.helper.x, y: this.helper.y - this.helper.displayHeight - 4, name: this.vorld.crew.find((c: any) => c.id === best)?.name ?? '' };
+      this.prompt.setVisible(true).setPosition(who.x, who.y).setText(`E · \u2068${who.name}\u2069`);
     } else this.prompt.setVisible(false);
   }
 }

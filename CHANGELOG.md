@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.2 - 2026-12-02
+
+- The companion (the bee, or the secretary in an office) shows the same E prompt as the crew when you stand near it, and E opens its chat; before, it only answered within a few pixels and with no prompt, so a vorld with no crew seemed to have no one to talk to.
+
 ## 0.28.1 - 2026-12-02
 
 - A menu next to the website box lists every agent found with its models; it stays automatic until you pick. An agent that is not signed in (an expired Claude Code login, say) is skipped for the next one, and a bad answer from an agent that ran is not retried elsewhere. The menu is compact and the row wraps on a narrow window.
