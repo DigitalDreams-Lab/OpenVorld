@@ -2,6 +2,15 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.0 - 2026-12-02
+
+- Simpler setup. Reading a website and the quick thinking (who a spoken sentence is for, drafting a vorld from a link) now use the first agent already installed and signed in on this computer, in this order: Claude Code, Codex, Antigravity, OpenCode, then any other. Routing uses its fastest model and drafting its middle one. No key, no setting.
+- Removed: Firecrawl, Tavily, SearXNG, Brave Search, the Gemini and OpenAI-compatible quick models, Gemini Decision 1, and the crew's `web_research` tool (the agents have their own web access). The built-in reader reads the site; the market step of start-from-a-link is gone.
+- Voice is a setting for the whole computer, so it left the new-vorld form: it lives only in Settings > Voice, and both choices start off. With nothing set up, the app shows no microphone or voice button at all. OpenRouter is a choice for hearing and speaking.
+- The website box on the new-vorld form is never locked: without an agent installed it says what to install when you press Read it.
+- A failed Claude Code run now says why (for example an expired sign-in) instead of only an exit code.
+- Two tests no longer time out on a slow first request.
+
 ## 0.27.2 - 2026-12-01
 
 - A guide for running OpenVorld on a Linux server and using it from another computer: install, a systemd user service, an SSH tunnel or Tailscale to reach it, what differs remotely, and a safety checklist. Tests check, on a real server process, that it listens on loopback only and answers only to the host names it was told about.

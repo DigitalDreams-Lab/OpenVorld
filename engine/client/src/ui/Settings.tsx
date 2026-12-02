@@ -89,8 +89,8 @@ export function Settings() {
         <div className="row wrap">{Object.keys(presets).map((p) => <button key={p} className="btn small" onClick={() => addEndpoint(p)}>+ {p}</button>)}</div>
         <p className="muted small">Paste the key itself and it stays on this computer (never in the vorld file, a chat or a message), or type the name of an environment variable such as <code>OPENROUTER_API_KEY</code> set before OpenVorld starts. <b>+ openai-compatible</b> is for any other address.</p>
 
-        <h3>Voice and web</h3>
-        <p className="muted">Who hears you, who speaks for the crew, who reads and searches the web, and a quick model for small jobs. Hosted or open source, all optional.</p>
+        <h3>Voice</h3>
+        <p className="muted">Who hears you and who speaks for the crew. Off by default: with both off, there is no voice anywhere in the app.</p>
         {services.view && <ServicesForm view={services.view} draft={services.draft} setDraft={services.setDraft} />}
 
         <ProjectFolder />

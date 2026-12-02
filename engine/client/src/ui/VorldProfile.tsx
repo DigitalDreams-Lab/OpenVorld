@@ -43,10 +43,10 @@ export type Draft = { name: string; about: string; slogan: string; mission: stri
   crew: Array<{ name: string; gender: 'male' | 'female' | null; intro: string; job: string; function: string; personality: string; objectives: string[] }> };
 
 /**
- * Start from a link: the site is read with the services picked under "Voice and web", and the quick model drafts the vorld.
- * `ready` is false when no quick model is picked (the panel says so). `beforeStart` saves those services first.
+ * Start from a link: the site is read here, and the first agent installed on this computer drafts the vorld.
+ * `ready` is false when no agent was found (the panel says so).
  */
-export function FromLink({ mode, ready, beforeStart, onDraft, onSetup }: { mode: string; ready: boolean; beforeStart: () => Promise<unknown>; onDraft: (d: Draft, job: string, logo: string | null) => void; onSetup: () => void }) {
+export function FromLink({ mode, ready, onDraft }: { mode: string; ready: boolean; onDraft: (d: Draft, job: string, logo: string | null) => void }) {
   const [link, setLink] = useState('');
   const [job, setJob] = useState<{ id: string; steps: Step[]; brand: any; done: boolean } | null>(null);
   const [error, setError] = useState('');
@@ -54,8 +54,8 @@ export function FromLink({ mode, ready, beforeStart, onDraft, onSetup }: { mode:
   useEffect(() => () => { alive.current = false; }, []);
   const start = async () => {
     setError(''); setJob(null);
+    if (!ready) { setError('This needs an agent installed on this computer and signed in: Claude Code, Codex, Antigravity or OpenCode.'); return; }
     try {
-      await beforeStart();
       const { id } = await api('/drop', { body: { website: link, mode } });
       for (;;) {
         await new Promise((r) => setTimeout(r, 700));
@@ -76,11 +76,11 @@ export function FromLink({ mode, ready, beforeStart, onDraft, onSetup }: { mode:
   return (
     <div className="from-link">
       <div className="pf-row">
-        <input className="field grow" dir="auto" inputMode="url" spellCheck={false} value={link} placeholder="lanterntea.com" aria-label="Website" disabled={running || !ready} onChange={(e) => setLink(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim() && ready && !running) void start(); } }} />
-        <button type="button" className="btn small" disabled={!link.trim() || running || !ready} onClick={() => void start()}>{running ? 'Reading…' : 'Read it'}</button>
+        <input className="field grow" dir="auto" inputMode="url" spellCheck={false} value={link} placeholder="lanterntea.com" aria-label="Website" disabled={running} onChange={(e) => setLink(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim() && !running) void start(); } }} />
+        <button type="button" className="btn small" disabled={!link.trim() || running} onClick={() => void start()}>{running ? 'Reading…' : 'Read it'}</button>
       </div>
-      {!ready && <p className="muted small">This needs a quick-thinking model (Gemini, or a local one through Ollama or LM Studio). <button type="button" className="link" onClick={onSetup}>Pick one under Voice and web</button></p>}
+      {!ready && <p className="muted small">Reading a site needs an agent installed on this computer and signed in: Claude Code, Codex, Antigravity or OpenCode.</p>}
       {job && (
         <div role="status" aria-live="polite">
           {job.brand?.colors?.length > 0 && <div className="drop-colors">{job.brand.colors.map((c: string) => <i key={c} style={{ background: c }} title={c} />)}</div>}

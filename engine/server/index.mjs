@@ -9,7 +9,6 @@ import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor, cleanProfile, applyProfile, cleanObjectives, deleteVorld } from './vorld.mjs';
 import { officeArt, deskCells, logoForVorld, brandColors, saveLogoUpload } from './office-art.mjs';
 import { startDrop, dropState, dropLogo } from './drop.mjs';
-import { webResearch } from './web.mjs';
 import { servicesView, saveServices } from './services.mjs';
 import { voiceConfig, speechToken, transcribe, synthesize, whoAnswers } from './voice.mjs';
 import { mediate, lastLines, ackFor, IDLE_MS } from './mediator.mjs';
@@ -674,7 +673,6 @@ route('POST', '/api/vorlds/:id/browser/:role/:tool', async ({ p, q, req }) => {
   const thread = q.get('thread') ? (() => { try { return getThread(ctx, q.get('thread')); } catch { return null; } })() : null;
   // a site without a writ becomes a writ card in the member's thread right away (the brain is waiting on this call)
   const onRequest = (a) => { if (thread) requestAccess(ctx, thread, p.role, [a], (ev) => emit({ type: 'thread.event', thread: thread.id, role: p.role, kind: thread.kind, party: thread.party, ev })); };
-  if (p.tool === 'web_research') { try { return { ok: true, output: await webResearch(ctx, p.role, await body(req), { onRequest }) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'recall') { try { return { ok: true, output: recall(ctx, p.role, await body(req), thread?.id) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'secret_ask') { try { return { ok: true, output: askSecret(ctx, p.role, await body(req), onRequest) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   try {

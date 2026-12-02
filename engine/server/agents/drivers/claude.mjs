@@ -70,7 +70,11 @@ export async function run({ bin = 'claude', system, prompt, images = [], session
         if (!text && m.result && !isError) text = m.result;
       }
     },
-  }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }); } catch (e) {
+    // the CLI's own reason ("OAuth session expired") is in its result line; the exit code alone says nothing
+    if (errorText && /exited with \d+$/.test(e.message)) throw new Error(`the agent stopped: ${String(errorText).slice(0, 200)}`);
+    throw e;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   if (isError && !text) throw new Error(errorText ? `the agent stopped: ${String(errorText).slice(0, 200)}` : 'the agent reported an error');
   return { sessionId: sid, text, cost };
 }

@@ -1,4 +1,4 @@
-// Voice and web: who hears you, who speaks for the crew, who reads and searches the web, and the quick model for small
+// Voice: who hears you, who speaks for the crew, who reads and searches the web, and the quick model for small
 // jobs (packs/core/services.yaml). One form, used when founding a vorld and in Settings; the choice is shared by every vorld.
 // Keys typed here go to the server and stay on this computer; a saved key is never shown again.
 import { useEffect, useState } from 'react';

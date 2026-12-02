@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 
 const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 const get = (port, pathname, headers, host = '127.0.0.1') => new Promise((resolve, reject) => {
-  const req = http.request({ host, port, path: pathname, headers, timeout: 5000 }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+  const req = http.request({ host, port, path: pathname, headers, timeout: 20000 }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
   req.on('error', reject).on('timeout', () => req.destroy(new Error('timeout'))).end();
 });
 

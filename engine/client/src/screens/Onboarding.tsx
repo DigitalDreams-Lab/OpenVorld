@@ -3,10 +3,9 @@
 // project folder (the one place the whole crew works on), pick a start (a crew and a starter party), name your companion
 // and pick the brain everyone thinks with.
 // Everything can be changed later in the game.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { play } from '../audio/sfx';
-import { ServicesForm, servicesSummary, useServices } from '../ui/Services';
 import { FromLink, ProfileFields, emptyProfile, type Draft, type Profile } from '../ui/VorldProfile';
 
 type Agent = { name: string; job: string; function: string; slot?: number; edited?: boolean; gender?: string | null; intro?: string; personality?: string; objectives?: string[] };
@@ -37,10 +36,6 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
     try { const r = await api('/fs/pick', { body: { start: project || undefined, prompt: 'Choose the project folder' } }); if (r.path) setProject(r.path); }
     catch (e: any) { setError(e.message); play('ui.error'); }
   };
-  const services = useServices();
-  const [showServices, setShowServices] = useState(false);
-  const servicesRef = useRef<HTMLElement>(null);
-  const thinkPicked = ((services.draft.think ?? services.view?.choices?.think)?.provider ?? 'none') !== 'none';
   // started from a link: the draft's profile, the job (its logo is kept when the vorld is founded) and the logo to show
   const [profile, setProfile] = useState<Profile>(emptyProfile());
   const [showProfile, setShowProfile] = useState(false);
@@ -60,7 +55,6 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
   const found = async () => {
     setBusy(true); setError('');
     try {
-      await services.save();                 // voice and web are shared by every vorld: saved first, so this one starts with them
       const r = await api('/vorlds', { body: { mode, name, about, template, crew: crew.map(({ edited, ...a }) => a), companion, brain: { provider: brain }, project: ownFolder ? project : null,
         ...profile, ...(drop ? { drop: drop.job, use_logo: drop.useLogo } : {}) } });
       if (crew.some((a) => a.intro?.trim())) { try { sessionStorage.setItem('ov.intro', r.id); } catch { /* storage unavailable */ } }
@@ -90,8 +84,7 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
         <section>
           <h3>Start from a link <small className="muted">(optional)</small></h3>
           <p className="muted small">Give the website of your business or project: it is read, and the form below is filled with a draft (name, brief, brand and a crew that fits). You can change everything before you create it.</p>
-          <FromLink mode={mode} ready={thinkPicked} beforeStart={services.save} onDraft={takeDraft}
-            onSetup={() => { setShowServices(true); setTimeout(() => servicesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }} />
+          <FromLink mode={mode} ready={boot.detected.length > 0} onDraft={takeDraft} />
           {drop?.logo && <label className="radio drop-logo-row"><img className="drop-logo" src={drop.logo} alt="The logo found on the site" /><input type="checkbox" checked={drop.useLogo} onChange={(e) => setDrop({ ...drop, useLogo: e.target.checked })} /> Use this logo</label>}
         </section>
 
@@ -157,16 +150,6 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
             ))}
           </div>
         </section>
-
-        {services.view && (
-          <section ref={servicesRef}>
-            <h3>Voice and web</h3>
-            <p className="muted small">Who hears you, who speaks for the crew, and who reads and searches the web. All optional; every vorld on this computer shares them.</p>
-            {showServices
-              ? <ServicesForm view={services.view} draft={services.draft} setDraft={services.setDraft} />
-              : <p className="small services-summary">{servicesSummary(services.view, services.draft)} <button type="button" className="link" onClick={() => setShowServices(true)}>Change</button></p>}
-          </section>
-        )}
 
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row between">
