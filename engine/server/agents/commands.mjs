@@ -123,6 +123,12 @@ export function prepareCommands(ctx, role, raw, scope = {}) {
         if (me === 'agent' && who.length === 1 && who[0] === role && def.phrase_self) { cmd.label = def.phrase_self; out.push(cmd); continue; }
         break;
       }
+      case 'hire': {
+        const hired = clean(item.name, 40), job = clean(item.job, 60);
+        if (!hired || !job) { dropped.push('hire needs a name and a job'); continue; }
+        if (out.some((c) => c.do === 'hire')) { dropped.push('hire: one person at a time'); continue; }
+        cmd.name = vars.name = hired; cmd.job = job; cmd.function = clean(item.function ?? item.about, 400); break;
+      }
       case 'show': { const panel = norm(item.panel); if (!(cfg.panels ?? []).includes(panel)) { dropped.push(`unknown screen "${clean(panel, 20)}"`); continue; } cmd.panel = vars.panel = panel; break; }
       default: continue;
     }

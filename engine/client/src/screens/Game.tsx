@@ -125,7 +125,10 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       if (m.type === 'game') handleGame(m);
       if (m.type === 'command') {
         emit('command', m);
-        for (const c of m.commands ?? []) if (c.do === 'show' && PANELS[c.panel]) setState({ modal: PANELS[c.panel] });
+        for (const c of m.commands ?? []) {
+          if (c.do === 'show' && PANELS[c.panel]) setState({ modal: PANELS[c.panel] });
+          if (c.do === 'hire') setState({ hire: { name: c.name, job: c.job, function: c.function ?? '' }, modal: 'add' });     // the form opens filled in; only the founder creates the agent
+        }
       }
     });
     const offs = [

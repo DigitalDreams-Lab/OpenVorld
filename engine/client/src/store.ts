@@ -27,6 +27,7 @@ type State = {
   openWrits: OpenWrit[];              // requests for access waiting for the founder
   request: OpenWrit | null;          // the exact request being reviewed, including its originating chat
   browserModal: BrowserModalTarget | null; // which member's browser is open in the big in-app modal
+  hire?: { name: string; job: string; function: string } | null; // a hire the companion suggested: fills the New agent form, which the founder confirms
 };
 
 let state: State = { vorldId: null, vorld: null, talkingTo: null, modal: null, partyId: null, partyEdit: null, toasts: [], live: {}, browsers: {}, activityNotes: {}, threadsVersion: 0, following: [], openWrits: [], request: null, browserModal: null };
