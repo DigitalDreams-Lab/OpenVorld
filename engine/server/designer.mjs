@@ -1,6 +1,6 @@
 // Drafting a vorld from what was read on a website: its profile (name, what it does, slogan, mission, brief, brand voice and
 // colors) and a crew that fits the work. The founder reviews the draft in the new-vorld form before anything is created.
-// It uses the quick-thinking model the founder picked (think.mjs: Gemini or any OpenAI-compatible model), and shows it the
+// It uses the first agent installed here (think.mjs), and shows it the
 // site's logo and share image when there are any.
 import { fetchImage, saturation, logoPalette } from './site.mjs';
 import { askJson, ThinkError } from './think.mjs';
@@ -16,7 +16,7 @@ const schemaFor = (mode) => ({
     mission: S('Why it exists, in one sentence.'),
     language: { type: 'STRING', enum: ['en', 'fr', 'de', 'es', 'pt'], description: 'The language of its own customers and website: en, fr, de, es or pt; en when it is another one.' },
     voice: S('The brand voice in a few words, e.g. "warm, calm and a little playful".'),
-    brief: S('The brief every crew member reads before every task: plain markdown, 1500 to 4000 characters, with these sections in order: "## What we offer" (each product or service, concretely, with prices or plans when the pages state them), "## Who it is for", "## What makes us different", "## Market and competitors" (from the market search, when there is one), "## Key facts" (bullets: numbers, places, integrations, anything the pages state), "## Priorities now" (3 things a new crew should push first, inferred from the site), "## How we talk" (voice, words to use and to avoid). Only what the pages and the search support: write "not stated on the site" instead of guessing.'),
+    brief: S('The brief every crew member reads before every task: plain markdown, 1500 to 4000 characters, with these sections in order: "## What we offer" (each product or service, concretely, with prices or plans when the pages state them), "## Who it is for", "## What makes us different", "## Market and competitors" (only what the pages say; never invent a competitor), "## Key facts" (bullets: numbers, places, integrations, anything the pages state), "## Priorities now" (3 things a new crew should push first, inferred from the site), "## How we talk" (voice, words to use and to avoid). Only what the pages and the search support: write "not stated on the site" instead of guessing.'),
     colors: { type: 'ARRAY', items: S('A brand color as #rrggbb.'), description: '2 to 4 brand colors, the main one first.' },
     crew: {
       type: 'ARRAY', description: mode === 'office'
@@ -64,7 +64,6 @@ function promptFor(site, logoColors = [], shareColors = []) {
     `Colors in its CSS, most used first (noisy): ${colors}`,
     `Page text:\n${site.text || '(no text)'}`,
     ...(site.pages ?? []).map((pg) => `Another page of the site (${pg.url}):\n${pg.text}`),
-    site.market && `The market around it (a web search, may be imperfect):\n${site.market.summary}${site.market.sources.length ? '\nSources: ' + site.market.sources.map((x) => x.title).join(' | ') : ''}`,
   ].filter(Boolean).join('\n');
 }
 
@@ -99,8 +98,8 @@ export function cleanDesign(out, site) {
   };
 }
 
-/** What was read from a site → a draft vorld (see cleanDesign). Needs the quick-thinking model (Settings > Voice and web). */
-export async function designVorld(site, { home, packs, mode = 'village', allowPrivate = false, fetchImpl } = {}) {
+/** What was read from a site → a draft vorld (see cleanDesign). Needs an agent installed on this computer (think.mjs). */
+export async function designVorld(site, { home, packs, mode = 'village', allowPrivate = false, agent = null, model = null } = {}) {
   const [logo, share] = await Promise.all([site.logo_image ?? fetchImage(site.logo, { allowPrivate }), site.image && site.image !== site.logo ? fetchImage(site.image, { allowPrivate }) : null]);
   const logoColors = logo ? logoPalette(logo.data) : [], shareColors = share ? logoPalette(share.data) : [];
   const images = [logo, share].filter(Boolean);
@@ -108,7 +107,7 @@ export async function designVorld(site, { home, packs, mode = 'village', allowPr
   let last;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const out = await askJson({ system: systemFor(mode), prompt: promptFor(site, logoColors, shareColors), schema: schemaFor(mode), images, timeoutMs: 120_000, temperature: 0.6 }, { home, packs, ...(fetchImpl ? { fetchImpl } : {}) });
+      const out = await askJson({ system: systemFor(mode), prompt: promptFor(site, logoColors, shareColors), schema: schemaFor(mode), images, timeoutMs: 180_000, agent, model }, { packs });
       return cleanDesign(out, { ...site, logo_colors: logoColors, share_colors: shareColors });
     } catch (e) { last = e; if (e?.status === 401 || e?.status === 503) throw e; }
   }

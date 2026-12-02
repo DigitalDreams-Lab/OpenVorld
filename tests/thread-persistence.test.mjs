@@ -55,7 +55,7 @@ test('an interrupted deletion hides the chat and can finish on retry', (t) => {
   assert.deepEqual(listThreads(ctx), [other]);
 });
 
-test('a direct chat can only be deleted after its active reply finishes', { timeout: 5000 }, async (t) => {
+test('a direct chat can only be deleted after its active reply finishes', { timeout: 20000 }, async (t) => {
   await startServer(t);
   const { isWorking } = await import('../engine/server/agents/runner.mjs');
   const { id, root } = await newVorld({

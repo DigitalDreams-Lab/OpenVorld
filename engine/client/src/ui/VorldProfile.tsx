@@ -43,20 +43,26 @@ export type Draft = { name: string; about: string; slogan: string; mission: stri
   crew: Array<{ name: string; gender: 'male' | 'female' | null; intro: string; job: string; function: string; personality: string; objectives: string[] }> };
 
 /**
- * Start from a link: the site is read with the services picked under "Voice and web", and the quick model drafts the vorld.
- * `ready` is false when no quick model is picked (the panel says so). `beforeStart` saves those services first.
+ * Start from a link: the site is read here, and the first agent installed on this computer drafts the vorld.
+ * `ready` is false when no agent was found (the panel says so).
  */
-export function FromLink({ mode, ready, beforeStart, onDraft, onSetup }: { mode: string; ready: boolean; beforeStart: () => Promise<unknown>; onDraft: (d: Draft, job: string, logo: string | null) => void; onSetup: () => void }) {
+export function FromLink({ mode, ready, onDraft }: { mode: string; ready: boolean; onDraft: (d: Draft, job: string, logo: string | null) => void }) {
   const [link, setLink] = useState('');
   const [job, setJob] = useState<{ id: string; steps: Step[]; brand: any; done: boolean } | null>(null);
   const [error, setError] = useState('');
+  // which agent and model reads the site: every agent found, with its models; the default is preselected
+  const [choices, setChoices] = useState<{ agents: { id: string; label: string; models: string[]; model: string; broken: boolean }[]; default: { agent: string; model: string } | null } | null>(null);
+  const [pick, setPick] = useState(''), [touched, setTouched] = useState(false);       // untouched = automatic: the first agent that works, skipping one that fails
+  const loadChoices = () => api('/drop/agents').then((c) => { setChoices(c); setPick((p) => (touched && p ? p : c.default ? `${c.default.agent}|${c.default.model}` : '')); }).catch(() => setChoices(null));
+  useEffect(() => { void loadChoices(); }, []);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   const start = async () => {
     setError(''); setJob(null);
+    if (!ready) { setError('This needs an agent installed on this computer and signed in: Claude Code, Codex, Antigravity or OpenCode.'); return; }
     try {
-      await beforeStart();
-      const { id } = await api('/drop', { body: { website: link, mode } });
+      const [agent, model] = touched ? pick.split('|') : [];
+      const { id } = await api('/drop', { body: { website: link, mode, ...(agent ? { agent, model } : {}) } });
       for (;;) {
         await new Promise((r) => setTimeout(r, 700));
         if (!alive.current) return;
@@ -71,16 +77,26 @@ export function FromLink({ mode, ready, beforeStart, onDraft, onSetup }: { mode:
         return;
       }
     } catch (e: any) { if (alive.current) { setError(e.message); play('ui.error'); } }
+    finally { if (alive.current && !touched) void loadChoices(); }       // an agent that failed is marked, and the default moves to the next
   };
   const running = !!job && !job.done && !error;
   return (
     <div className="from-link">
       <div className="pf-row">
-        <input className="field grow" dir="auto" inputMode="url" spellCheck={false} value={link} placeholder="lanterntea.com" aria-label="Website" disabled={running || !ready} onChange={(e) => setLink(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim() && ready && !running) void start(); } }} />
-        <button type="button" className="btn small" disabled={!link.trim() || running || !ready} onClick={() => void start()}>{running ? 'Reading…' : 'Read it'}</button>
+        <input className="field grow" dir="auto" inputMode="url" spellCheck={false} value={link} placeholder="lanterntea.com" aria-label="Website" disabled={running} onChange={(e) => setLink(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim() && !running) void start(); } }} />
+        {choices && choices.agents.length > 0 && (
+          <select className="field drop-model" aria-label="Which agent and model reads it" title="The agent and model that read the site and draft the vorld" value={pick} disabled={running} onChange={(e) => { setPick(e.target.value); setTouched(true); }}>
+            {choices.agents.map((a) => (
+              <optgroup key={a.id} label={`${a.label}${a.broken ? ' (not working)' : ''}`}>
+                {(a.models.length ? a.models : ['']).map((m) => <option key={m} value={`${a.id}|${m}`}>{m || 'default model'}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        )}
+        <button type="button" className="btn small" disabled={!link.trim() || running} onClick={() => void start()}>{running ? 'Reading…' : 'Read it'}</button>
       </div>
-      {!ready && <p className="muted small">This needs a quick-thinking model (Gemini, or a local one through Ollama or LM Studio). <button type="button" className="link" onClick={onSetup}>Pick one under Voice and web</button></p>}
+      {!ready && <p className="muted small">Reading a site needs an agent installed on this computer and signed in: Claude Code, Codex, Antigravity or OpenCode.</p>}
       {job && (
         <div role="status" aria-live="polite">
           {job.brand?.colors?.length > 0 && <div className="drop-colors">{job.brand.colors.map((c: string) => <i key={c} style={{ background: c }} title={c} />)}</div>}

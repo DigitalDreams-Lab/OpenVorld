@@ -1,5 +1,4 @@
-// Services (packs/core/services.yaml): who hears the founder, who speaks for the crew, who reads and searches the web, and
-// the quick model for small jobs. Picked once per data folder and shared by every vorld:
+// Voice services (packs/core/services.yaml): who hears the founder and who speaks for the crew. Picked once per data folder and shared by every vorld:
 //   <home>/services.json      the choice for each slot and its settings (no keys)
 //   <home>/service-keys.json  keys pasted in Settings, owner-only, by provider id. Never sent to the browser again.
 // A provider's key can also be an environment variable (services.yaml > providers.<id>.key, or a name typed in the key box);

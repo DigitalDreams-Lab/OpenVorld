@@ -1,5 +1,5 @@
-// Start from a link: a website is read (only public ones), mapped and searched with the services the founder picked, and the
-// quick model drafts the vorld the new-vorld form is filled with. The crew can research the web, behind a net.fetch writ.
+// Start from a link: a website is read (only public ones) by the built-in reader, and the first agent installed here drafts the
+// vorld the new-vorld form is filled with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,15 +8,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { home, makeVorld } from './helpers/vorld.mjs';
 import { startServer, call, newVorld } from './helpers/server.mjs';
+import { fakeClaude } from './helpers/agent.mjs';
 
 const { siteUrl, readSite, isPrivateAddress, pageLinks } = await import('../engine/server/site.mjs');
-const { pickPages, searchWeb, readPages, webResearch, researching } = await import('../engine/server/web.mjs');
 const { cleanDesign } = await import('../engine/server/designer.mjs');
-const { startDrop, dropState, dropLogo } = await import('../engine/server/drop.mjs');
-const { saveServices } = await import('../engine/server/services.mjs');
+const { startDrop, dropState, dropLogo, pickPages } = await import('../engine/server/drop.mjs');
 const { allPacks, cleanProfile, applyProfile, createVorld, vorldCtx } = await import('../engine/server/vorld.mjs');
 const { vorldContext } = await import('../engine/server/agents/runner.mjs');
-const { grant } = await import('../engine/server/gate.mjs');
 const { encodePng } = await import('../tools/lib/pngcodec.mjs');
 
 const freshHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ov-drop-'));
@@ -27,8 +25,6 @@ async function serve(t, routes) {
   t.after(() => srv.close());
   return `http://127.0.0.1:${srv.address().port}`;
 }
-const json = (res, data) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
-const readJson = async (req) => { let s = ''; for await (const c of req) s += c; return JSON.parse(s || '{}'); };
 const redLogo = () => { const w = 16, data = Buffer.alloc(w * w * 4); for (let i = 0; i < w * w; i++) data.set([200, 30, 40, 255], i * 4); return encodePng({ width: w, height: w, data }); };
 
 test('only public websites: typed addresses are normalized, private networks are refused (also behind IPv6 forms)', async () => {
@@ -62,31 +58,6 @@ test('the built-in reader: text, headings, its own pages, colors and the logo of
   assert.deepEqual(pageLinks('<a href="javascript:alert(1)">x</a><a href="mailto:a@b.c">m</a>', 'https://a.com/'), []);
 });
 
-test('searching with the picked service: SearXNG, Brave and Firecrawl answer in one shape; off means a clear message', async () => {
-  const h = freshHome(), packs = allPacks();
-  await assert.rejects(searchWeb(h, packs, 'tea'), /web search is off/);
-  const seen = [];
-  const fake = (answer) => async (url, init) => { seen.push({ url: String(url), init }); return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } }); };
-  saveServices(h, packs, { search: { provider: 'searxng', base_url: 'http://localhost:8888' } });
-  let r = await searchWeb(h, packs, 'tea shops', { fetchImpl: fake({ results: [{ title: 'Leaf & Co', url: 'https://leaf.example', content: 'A **tea** shop' }] }) });
-  assert.deepEqual(r.results[0], { title: 'Leaf & Co', url: 'https://leaf.example', content: 'A tea shop' });
-  assert.match(seen.at(-1).url, /^http:\/\/localhost:8888\/search\?q=tea\+shops&format=json$/);
-  saveServices(h, packs, { search: { provider: 'brave', key_input: 'br-key' } });
-  r = await searchWeb(h, packs, 'tea', { fetchImpl: fake({ web: { results: [{ title: 'B', url: 'https://b.example', description: 'd' }] } }) });
-  assert.equal(r.results[0].url, 'https://b.example');
-  assert.equal(seen.at(-1).init.headers['x-subscription-token'], 'br-key', 'the key goes to Brave, from this server');
-  saveServices(h, packs, { search: { provider: 'firecrawl', base_url: 'http://localhost:3002', key_input: '' } });
-  r = await searchWeb(h, packs, 'tea', { fetchImpl: fake({ success: true, data: [{ title: 'F', url: 'https://f.example', description: 'self-hosted' }] }) });
-  assert.equal(r.results[0].content, 'self-hosted');
-  assert.equal(seen.at(-1).url, 'http://localhost:3002/v1/search');
-  const denied = async () => new Response('{}', { status: 401 });
-  await assert.rejects(searchWeb(h, packs, 'tea', { fetchImpl: denied }), /key is not valid/);
-  // Firecrawl as the reader: a page comes back as markdown, squashed to text
-  saveServices(h, packs, { read: { provider: 'firecrawl', base_url: 'http://localhost:3002' } });
-  const pages = await readPages(h, packs, ['https://lanterntea.com/about'], { fetchImpl: fake({ success: true, data: { markdown: '# About\n\nWe are a **small** tea shop in Porto, brewing since 2019, and we ship every week to tea lovers across Europe.' } }) });
-  assert.match(pages[0].text, /^About We are a small tea shop/);
-});
-
 test('a draft is made safe for the form: unique names, valid colors, the logo\'s own color leads', () => {
   const d = cleanDesign({ name: 'Lantern Tea', about: 'Tea.', brief: 'Line\r\n\n\n\nnext', colors: ['#00ff00', 'red', '#ffffff'],
     crew: [{ name: 'Maya Silva', gender: 'female', job: 'CMO', objectives: ['a', '', 'b'] }, { name: 'maya', gender: 'x' }, { name: 'Tom', gender: 'male', job: '' }] },
@@ -101,31 +72,30 @@ test('a draft is made safe for the form: unique names, valid colors, the logo\'s
   assert.throws(() => cleanDesign({ crew: [] }, { url: 'x', host: 'x' }), /crew/);
 });
 
-test('a drop job reads the site, then the quick model drafts a vorld; with no model it says what to set up', async (t) => {
-  const h = freshHome(), packs = allPacks();
-  assert.throws(() => startDrop('lanterntea.com', { home: h, packs }), /quick-thinking model/);
-  let asked;
-  const model = await serve(t, { '/v1/chat/completions': async (req, res) => { asked = await readJson(req); json(res, { choices: [{ message: { content: JSON.stringify({ name: 'Lantern Tea', about: 'Loose-leaf tea.', slogan: 'Slow down.', mission: 'Calm.', language: 'pt', voice: 'warm', brief: '## What we offer\nTea.', colors: ['#c81e28'],
-    crew: [{ name: 'Maya', gender: 'female', intro: 'Olá!', job: 'CMO', function: 'Growth', personality: 'bright', objectives: ['Grow'] }, { name: 'Rui', gender: 'male', intro: 'Oi', job: 'CTO', function: 'Shop', personality: 'calm', objectives: ['Ship'] }] }) } }] }); } });
+test('a drop job reads the site, then the first agent installed here drafts a vorld', async (t) => {
+  const packs = allPacks();
+  const agent = await fakeClaude(t, JSON.stringify({ name: 'Lantern Tea', about: 'Loose-leaf tea.', slogan: 'Slow down.', mission: 'Calm.', language: 'pt', voice: 'warm', brief: '## What we offer\nTea.', colors: ['#c0392b'],
+    crew: [{ name: 'Maya', gender: 'female', intro: 'Olá!', job: 'CMO', function: 'Growth', personality: 'bright', objectives: ['Grow'] }, { name: 'Rui', gender: 'male', intro: 'Oi', job: 'CTO', function: 'Shop', personality: 'calm', objectives: ['Ship'] }] }));
   const site = await serve(t, {
     '/': (req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<title>Lantern Tea</title><h1>Tea</h1><a href="/about">About</a><link rel="icon" href="/logo.png">'); },
     '/about': (req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(`<p>${'We are a family tea shop in Porto. '.repeat(5)}</p>`); },
     '/logo.png': (req, res) => { res.writeHead(200, { 'content-type': 'image/png' }); res.end(redLogo()); },
   });
-  saveServices(h, packs, { think: { provider: 'openai_compatible', base_url: `${model}/v1`, model: 'local' } });
-  const id = startDrop(site, { home: h, packs, mode: 'office', allowPrivate: true });
+  const id = startDrop(site, { home: freshHome(), packs, mode: 'office', allowPrivate: true });
   let s;
-  for (let i = 0; i < 100 && !(s = dropState(id)).done; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 200 && !(s = dropState(id)).done; i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(s.error, null);
-  assert.deepEqual(s.steps.map((x) => x.state), ['done', 'done', 'done', 'skip', 'done'], 'no search service: the market step is skipped');
+  assert.deepEqual(s.steps.map((x) => [x.id, x.state]), [['open', 'done'], ['read', 'done'], ['design', 'done']]);
   assert.equal(s.draft.name, 'Lantern Tea');
   assert.equal(s.draft.language, 'pt');
   assert.deepEqual(s.draft.crew.map((c) => c.job), ['CMO', 'CTO']);
   assert.equal(s.draft.logo, true);
   assert.equal(dropLogo(id).mime, 'image/png');
-  assert.match(asked.messages[0].content, /MANAGEMENT TEAM/, 'an office drafts a management team');
-  assert.match(asked.messages[1].content[0].text, /family tea shop in Porto/, 'the key page was read');
-  assert.equal(asked.messages[1].content[1].type, 'image_url', 'the model looks at the logo');
+  const seen = agent.seen();
+  assert.match(seen.system, /MANAGEMENT TEAM/, 'an office drafts a management team');
+  assert.match(seen.stdin, /family tea shop in Porto/, 'the key page was read');
+  assert.match(seen.stdin, /image/, 'the agent looks at the logo');
+  assert.ok(!seen.args.includes('--allowedTools') && seen.args[seen.args.indexOf('--tools') + 1] === '', 'no tools: it only answers');
   assert.equal(dropState('nope'), null);
 });
 
@@ -152,25 +122,6 @@ test('the profile: founded with the draft, faces fit genders, every member reads
   assert.equal(doc.mission, 'Calm tea.');
   assert.deepEqual(doc.brand, { voice: 'warm' });
   assert.deepEqual(cleanProfile({ website: 'javascript:alert(1)' }), { website: '' });
-});
-
-test('web_research: offered only with a search service, and only behind the member\'s net.fetch writ', async () => {
-  const ctx = makeVorld({ name: 'Researchers', crew: [{ name: 'Ada' }] });
-  assert.equal(researching(ctx.home, ctx.packs), false);
-  await assert.rejects(webResearch(ctx, 'ada', { query: 'tea' }), /web research is off/);
-  saveServices(ctx.home, ctx.packs, { search: { provider: 'searxng', base_url: 'http://localhost:8888' } });
-  assert.equal(researching(ctx.home, ctx.packs), true);
-  const asked = [];
-  await assert.rejects(webResearch(ctx, 'ada', { query: 'tea' }, { onRequest: (a) => asked.push(a) }), /writ/);
-  assert.deepEqual(asked.map((a) => [a.capability, a.scope]), [['net.fetch', '*']], 'the founder is asked for the open web');
-  await assert.rejects(webResearch(ctx, 'ada', { urls: ['https://leaf.example/a'] }, { onRequest: (a) => asked.push(a) }), /no writ for leaf.example/);
-  grant(ctx, { role: 'ada', capability: 'net.fetch', scope: '*' });
-  const fake = async () => new Response(JSON.stringify({ results: [{ title: 'Leaf', url: 'https://leaf.example', content: 'tea' }] }), { status: 200 });
-  const out = await webResearch(ctx, 'ada', { query: 'tea' }, { fetchImpl: fake });
-  assert.match(out, /\[1\] Leaf\nhttps:\/\/leaf.example\ntea/);
-  assert.match(fs.readFileSync(path.join(ctx.dir, 'audit.log'), 'utf8'), /"tool":"web_research"/);
-  await assert.rejects(webResearch(ctx, 'ada', {}), /give a query/);
-  saveServices(ctx.home, ctx.packs, { search: { provider: 'none' } });
 });
 
 test('the API: a vorld is founded with the profile and the logo of a drop; Settings changes the profile and the logo', async (t) => {
@@ -203,4 +154,40 @@ test('the API: a vorld is founded with the profile and the logo of a drop; Setti
   assert.equal((await call('PUT', `${w.root}/logo`, Buffer.from('not an image'))).status, 400);
   assert.equal((await call('DELETE', `${w.root}/logo`)).data.vorld.logo_revision, '');
   assert.ok(fs.existsSync(home));
+});
+
+test('an agent that is not signed in is skipped for the next one, and the menu lists every agent with its models', async (t) => {
+  const { askJson, thinkChoices, forgetBroken } = await import('../engine/server/think.mjs');
+  const { detected } = await import('../engine/server/vorld.mjs');
+  forgetBroken();
+  // Claude Code is installed but its sign-in expired; another agent (a pack's command) answers
+  const claude = await fakeClaude(t, '{}', { fail: 'Failed to authenticate: OAuth session expired' });
+  const bin = path.join(os.tmpdir(), `ov-second-${process.pid}`);
+  fs.writeFileSync(bin, `#!${process.execPath}\nif (process.argv[2] === '--version') { console.log('1.0'); process.exit(0); }\nprocess.stdin.resume().on('end', () => console.log('{"name":"Second"}'));\n`, { mode: 0o755 });
+  fs.mkdirSync(path.join(home, 'packs'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'packs', 'second.yaml'), `kind: providers\nversion: 1\nproviders:\n  second-agent:\n    label: Second Agent\n    drivers:\n      command:\n        detect: ["${bin}", "--version"]\n        run: ["${bin}"]\n    models: { source: static, values: [fast-one, big-one] }\n`);
+  t.after(() => { fs.rmSync(bin, { force: true }); fs.rmSync(path.join(home, 'packs', 'second.yaml'), { force: true }); detected(true); forgetBroken(); });
+  detected(true);
+  const packs = allPacks(), found = ['claude-code', 'second-agent'];       // whatever else this computer has installed stays out of it
+  assert.deepEqual(await askJson({ system: 's', prompt: 'p', schema: {} }, { packs, found }), { name: 'Second' }, 'the agent that works answers');
+  const before = claude.seen().stdin;
+  assert.deepEqual(await askJson({ system: 's', prompt: 'p2', schema: {} }, { packs, found }), { name: 'Second' });
+  assert.equal(claude.seen().stdin, before, 'a failing agent is not asked again for a while');
+  const c = await thinkChoices(packs, found);
+  assert.deepEqual(c.agents.map((a) => [a.id, a.broken]), [['claude-code', true], ['second-agent', false]]);
+  assert.deepEqual(c.agents[1].models, ['fast-one', 'big-one']);
+  assert.equal(c.default.agent, 'second-agent', 'the default skips the one that is not working');
+  // a chosen agent is the only one asked, with the chosen model; no silent fallback
+  await assert.rejects(askJson({ system: 's', prompt: 'p', schema: {}, agent: 'claude-code', model: 'haiku' }, { packs, found }), /OAuth session expired/);
+  assert.equal(claude.seen().args[claude.seen().args.indexOf('--model') + 1], 'haiku');
+  await assert.rejects(askJson({ system: 's', prompt: 'p', schema: {}, agent: 'nope' }, { packs, found }), /not installed/);
+});
+
+test('the API: the menu of agents, and a chosen agent that is not installed is refused', async (t) => {
+  await startServer(t);
+  await fakeClaude(t);
+  const menu = (await call('GET', '/api/drop/agents')).data;
+  assert.ok(menu.agents.some((a) => a.id === 'claude-code' && a.models.includes('haiku')));
+  assert.ok(menu.default.agent);
+  assert.equal((await call('POST', '/api/drop', { website: 'lanterntea.com', agent: 'nope' })).status, 400);
 });

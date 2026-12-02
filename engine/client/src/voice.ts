@@ -1,5 +1,5 @@
 // Talking with the crew out loud, in a village or an office. A loop: listen, send what was said, wait for the answer, speak it in
-// the member's own voice, listen again. Who hears you and who speaks are the services the founder picked (Settings > Voice and web):
+// the member's own voice, listen again. Who hears you and who speaks are the services the founder picked (Settings > Voice):
 //   hearing  gradium        the microphone streams to Gradium's speech-to-text (the browser opens the socket with a single-use token)
 //            openai_speech  the microphone is recorded and the recording is sent to the speech server through OpenVorld's server
 //   speaking gradium        each member's own Gradium voice, streamed sentence by sentence
@@ -506,7 +506,7 @@ async function loop(pinned: string | null, gen: number) {
 /** Why talking is not possible right now, or null. */
 function notReady(): string | null {
   if (!config) return 'Voice is not available: the server did not answer';
-  if (!config.listen.ready) return config.listen.missing ? `To talk out loud, ${config.listen.missing} (Settings > Voice and web)` : 'To talk out loud, pick who hears you in Settings > Voice and web';
+  if (!config.listen.ready) return config.listen.missing ? `To talk out loud, ${config.listen.missing} (Settings > Voice)` : 'To talk out loud, pick who hears you in Settings > Voice';
   return null;
 }
 /** Talk out loud: say anything, the server works out whether it is for the crew or one member. */
@@ -557,7 +557,7 @@ export function sendNow() { current?.send(); }
 
 /**
  * The first day of a vorld drafted from a link: the companion welcomes the founder and each member walks over and says who they are,
- * out loud when the crew has voices (Settings > Voice and web), else as captions. Each introduction is also written into the all-hands
+ * out loud when the crew has voices (Settings > Voice), else as captions. Each introduction is also written into the all-hands
  * chat, once. Talking (or stop()) ends it.
  */
 export async function introduce(wid: string) {

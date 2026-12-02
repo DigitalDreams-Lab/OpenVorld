@@ -2,6 +2,35 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.5 - 2026-12-02
+
+- The whole reply is read aloud, not only its first paragraph (up to the length limit; a code block still ends the spoken part), and the voice prompt now asks for a few plain spoken sentences.
+
+## 0.28.4 - 2026-12-02
+
+- Talking out loud to a vorld with no crew yet works: the companion is the all-hands room until agents join, instead of the error "the crew has no agents yet".
+
+## 0.28.3 - 2026-12-02
+
+- In an office the companion is called the secretary in its panel, its settings and the new-agent note; the theme's own word is used, so a village still says companion.
+
+## 0.28.2 - 2026-12-02
+
+- The companion (the bee, or the secretary in an office) shows the same E prompt as the crew when you stand near it, and E opens its chat; before, it only answered within a few pixels and with no prompt, so a vorld with no crew seemed to have no one to talk to.
+
+## 0.28.1 - 2026-12-02
+
+- A menu next to the website box lists every agent found with its models; it stays automatic until you pick. An agent that is not signed in (an expired Claude Code login, say) is skipped for the next one, and a bad answer from an agent that ran is not retried elsewhere. The menu is compact and the row wraps on a narrow window.
+
+## 0.28.0 - 2026-12-02
+
+- Simpler setup. Reading a website and the quick thinking (who a spoken sentence is for, drafting a vorld from a link) now use the first agent already installed and signed in on this computer, in this order: Claude Code, Codex, Antigravity, OpenCode, then any other. Routing uses its fastest model and drafting its middle one. No key, no setting.
+- Removed: Firecrawl, Tavily, SearXNG, Brave Search, the Gemini and OpenAI-compatible quick models, Gemini Decision 1, and the crew's `web_research` tool (the agents have their own web access). The built-in reader reads the site; the market step of start-from-a-link is gone.
+- Voice is a setting for the whole computer, so it left the new-vorld form: it lives only in Settings > Voice, and both choices start off. With nothing set up, the app shows no microphone or voice button at all. OpenRouter is a choice for hearing and speaking.
+- The website box on the new-vorld form is never locked: without an agent installed it says what to install when you press Read it.
+- A failed Claude Code run now says why (for example an expired sign-in) instead of only an exit code.
+- Two tests no longer time out on a slow first request.
+
 ## 0.27.2 - 2026-12-01
 
 - A guide for running OpenVorld on a Linux server and using it from another computer: install, a systemd user service, an SSH tunnel or Tailscale to reach it, what differs remotely, and a safety checklist. Tests check, on a real server process, that it listens on loopback only and answers only to the host names it was told about.

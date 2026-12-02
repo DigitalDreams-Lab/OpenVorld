@@ -1,41 +1,49 @@
 // Start from a link: one job per website, run here while the new-vorld form shows its progress (polling). The steps:
-//   1. open the site        (the page itself: text, colors, logo)                           site.mjs, always
-//   2. map the site         (which pages exist)                                             the "read" service (web.mjs)
-//   3. read the key pages   (about, product, pricing…)
-//   4. look at the market   (who else does this)                                            the "search" service, when one is set up
-//   5. draft the vorld      (profile, brief, brand, a crew with jobs and objectives)        the "think" model (designer.mjs)
+//   1. open the site        (the page itself: text, colors, logo)                   site.mjs, public addresses only
+//   2. read the key pages   (about, product, pricing…: the ones its own links point to)
+//   3. draft the vorld      (profile, brief, brand, a crew with jobs and objectives)  the first agent installed here (think.mjs, designer.mjs)
 // Nothing is created here: the draft fills the form, and the founder changes what they like before founding the vorld.
-// A failed map, read or market step only costs that step; the draft still comes from the home page.
+// A failed page read only costs that step; the draft still comes from the home page.
 import crypto from 'node:crypto';
-import { readSite, siteUrl, fetchImage } from './site.mjs';
+import { readSite, readPage, siteUrl, fetchImage } from './site.mjs';
 import { designVorld } from './designer.mjs';
-import { mapSite, pickPages, readPages, marketOf, reader, searcher } from './web.mjs';
 import { thinking, ThinkError } from './think.mjs';
-import { catalogOf } from './services.mjs';
+
+// pages that say what a business or project is, most useful first; and pages that never do
+const WANTED = [/about|story|mission|who-we|company|team/i, /product|solution|service|feature|platform|shop|store|menu|collection/i, /pricing|plans/i, /how-it-works|customers|use-case/i, /contact|faq/i];
+const SKIPPED = /login|sign-?in|sign-?up|register|cart|checkout|account|privacy|terms|legal|cookie|imprint|impressum|careers|jobs|\.(pdf|png|jpe?g|zip|xml)(\?|$)|(^|\/)(blog|news|press|docs|api|tag|category|wp-json|community|trust|status)(\/|$)/i;
+
+/** Up to `n` pages of the same site worth reading besides the home page, the ones that explain it first. */
+export function pickPages(urls, home, n = 4) {
+  let host;
+  try { host = new URL(home).hostname.replace(/^www\./, ''); } catch { return []; }
+  const same = urls.filter((u) => { try { const p = new URL(u); return /^https?:$/.test(p.protocol) && p.hostname.replace(/^www\./, '') === host && p.pathname.length > 1 && !SKIPPED.test(p.pathname + p.search); } catch { return false; } });
+  const score = (u) => { const i = WANTED.findIndex((re) => re.test(new URL(u).pathname)); return i < 0 ? 99 : i; };
+  return [...new Set([...same].sort((a, b) => score(a) - score(b) || a.length - b.length))].filter((u) => score(u) < 99).slice(0, n)
+    .concat(same.filter((u) => score(u) === 99).sort((a, b) => a.length - b.length)).slice(0, n);
+}
 
 const KEEP_MS = 30 * 60_000, MAX_JOBS = 20;
 const jobs = new Map();
 
 const STEPS = [
   ['open', 'Opening the website'],
-  ['map', 'Finding its pages'],
   ['read', 'Reading the key pages'],
-  ['market', 'Looking at the market'],
   ['design', 'Drafting your vorld'],
 ];
 
 const view = (j) => ({ id: j.id, done: j.done, logo: !!j.logoImage, error: j.error ?? null, steps: j.steps, brand: j.brand ?? null, draft: j.draft ?? null });
 
-/** Start a job for `website` (mode: the look picked in the form, it shapes the crew). Returns the job id at once. */
-export function startDrop(website, { home, packs, mode = 'village', allowPrivate = false } = {}) {
+/** Start a job for `website` (mode: the look picked in the form, it shapes the crew; agent and model: the founder's choice, else the first agent that works). Returns the job id at once. */
+export function startDrop(website, { home, packs, mode = 'village', allowPrivate = false, agent = null, model = null } = {}) {
   const url = siteUrl(website);                                            // a bad address is refused before any job exists
-  if (!thinking(home, packs)) throw new ThinkError('starting from a link needs a quick-thinking model: pick one under "Voice and web"', 503);
+  if (!thinking(packs)) throw new ThinkError('starting from a link needs an agent installed on this computer and signed in (Claude Code, Codex, Antigravity or OpenCode)', 503);
   const now = Date.now();
   for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id);
   if (jobs.size >= MAX_JOBS) throw Object.assign(new Error('too many links at once: wait for one to finish'), { status: 429 });
   const job = { id: crypto.randomUUID(), at: now, done: false, steps: STEPS.map(([id, label]) => ({ id, label, state: 'wait', detail: '' })) };
   jobs.set(job.id, job);
-  void run(job, url, { home, packs, mode, allowPrivate });
+  void run(job, url, { home, packs, mode, allowPrivate, agent, model });
   return job.id;
 }
 
@@ -43,12 +51,11 @@ export function dropState(id) { const j = jobs.get(id); return j ? view(j) : nul
 /** The logo found on the site: { mime, data (base64) } or null. */
 export const dropLogo = (id) => jobs.get(id)?.logoImage ?? null;
 
-async function run(job, url, { home, packs, mode, allowPrivate }) {
+async function run(job, url, { home, packs, mode, allowPrivate, agent, model }) {
   const step = (id) => job.steps.find((s) => s.id === id);
   const go = (id, detail = '') => { const s = step(id); s.state = 'run'; s.detail = detail; };
   const ok = (id, detail = '') => { const s = step(id); s.state = 'done'; s.detail = detail; };
   const skip = (id, detail = '') => { const s = step(id); s.state = 'skip'; s.detail = detail; };
-  const label = (slot) => { const s = slot === 'read' ? reader(home, packs) : searcher(home, packs); return catalogOf(packs).providers?.[s?.provider]?.label ?? s?.provider; };
   try {
     go('open', new URL(url).hostname);
     const site = await readSite(url, { allowPrivate });
@@ -56,30 +63,16 @@ async function run(job, url, { home, packs, mode, allowPrivate }) {
     job.brand = { host: site.host, title: site.site_name || site.host.replace(/^www\./, '').split('.')[0].replace(/^./, (c) => c.toUpperCase()), colors: (site.colors?.brand ?? []).slice(0, 4).map((c) => c.hex) };
     job.logoImage = site.logo_image ?? await fetchImage(site.logo, { allowPrivate });
 
-    let pages = [];
-    go('map', label('read'));
+    go('read');
     try {
-      const urls = await mapSite(home, packs, site);
-      pages = pickPages(urls, site.url);
-      ok('map', `${urls.length} page${urls.length === 1 ? '' : 's'} found`);
-    } catch (e) { skip('map', e.message); }
-    go('read', label('read'));
-    try {
-      const read = pages.length ? await readPages(home, packs, pages, { allowPrivate }) : [];
+      const got = await Promise.all(pickPages(site.links ?? [], site.url).map((u) => readPage(u, { chars: 3500, allowPrivate }).catch(() => null)));
+      const read = got.filter((p) => p && p.text.length > 80);
       if (read.length) { site.pages = read; ok('read', read.map((p) => new URL(p.url).pathname.replace(/\/$/, '') || '/').join('  ')); }
       else skip('read', 'only the home page');
     } catch (e) { skip('read', e.message); }
-    if (searcher(home, packs)) {
-      go('market', label('search'));
-      try {
-        const market = await marketOf(home, packs, site.site_name || site.title || site.host, site.host);
-        if (market) { site.market = market; ok('market', `${market.sources.length} source${market.sources.length === 1 ? '' : 's'}`); }
-        else skip('market', 'nothing found');
-      } catch (e) { skip('market', e.message); }
-    } else skip('market', 'web search is off');
 
     go('design');
-    const draft = await designVorld(site, { home, packs, mode, allowPrivate });
+    const draft = await designVorld(site, { home, packs, mode, allowPrivate, agent, model });
     job.brand = { ...job.brand, title: draft.name, colors: draft.brand.colors };
     job.draft = { ...draft, logo: !!job.logoImage };
     ok('design', `${draft.name}: ${draft.crew.length} crew members`);

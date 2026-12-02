@@ -5,11 +5,10 @@
 //   action : a move: "come here", "meet" (the mode's meeting place), "take a break" (its lounge), "back to work" (home)
 // With the big talk button, standing next to a member sends the words to them, and standing away from everyone sends them to the crew.
 // Rules answer first (a name, "everyone", goodbye, a move), so most sentences need no model; the rest go to the quick model when
-// one is set up (think.mjs: Gemini, Gemini Decision 1, or any OpenAI-compatible model), else a safe default.
-import { askJson, thinker } from './think.mjs';
+// an agent is installed (think.mjs: the first one found, on its fastest model), else a safe default.
+import { askJson, thinking } from './think.mjs';
 import { nameCalled } from './voice.mjs';
 
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 export const IDLE_MS = 150_000;                       // a conversation with a person that went quiet this long is over
 
 const ALL = /\b(everyone|everybody|all of you|you all|whole (team|crew)|the (team|crew)|team|crew|guys|folks|alle zusammen|ihr alle|das team|tous|toute l'équipe|todos|el equipo|todo el equipo|todos vocês|a equipe)\b/i;
@@ -39,7 +38,7 @@ const ids = (v) => (Array.isArray(v) ? v.map(String) : []);
 /**
  * Decide what a spoken sentence is. `state`: { target (the member the founder is talking with now, or null), recent: lines of the
  * current conversation (newest last), near (sent by the big talk button: the member the founder stands next to, or null) }. Returns
- * { mode: 'person' | 'team', who: ids, end: boolean, action: null | { type, who: ids }, via: 'rule' | 'near' | 'far' | 'model' | 'decision' | 'fallback' }.
+ * { mode: 'person' | 'team', who: ids, end: boolean, action: null | { type, who: ids }, via: 'rule' | 'near' | 'far' | 'model' | 'fallback' }.
  */
 export async function mediate(ctx, text, members, { target = null, recent = [], near } = {}) {
   const t = String(text ?? '').trim();
@@ -57,43 +56,18 @@ export async function mediate(ctx, text, members, { target = null, recent = [], 
   if (target && words(t) <= 3) return out({ mode: 'person', who: [target] });            // "yes", "go on", "why?": the same person
 
   const fallback = () => out({ mode: target ? 'person' : 'team', who: [target ?? members[0]], via: 'fallback' });
-  const s = thinker(ctx.home, ctx.packs);
-  if (!s) return fallback();
-  if (s.provider === 'gemini' && /decision/i.test(s.model ?? '')) {
-    try { return out({ ...(await decide(ctx, t, members, { target, recent, key: s.key, model: s.model })), via: 'decision' }); } catch { return fallback(); }
-  }
+  if (!thinking(ctx.packs)) return fallback();
   const people = members.map((id) => { const m = ctx.member(id); return `${id}: ${m.name}, ${m.job || 'crew member'}. ${(m.function || '').slice(0, 140)}`; }).join('\n');
   try {
     const r = await askJson({
       system: 'You route what the founder says out loud to their crew. If a conversation with one crew member is going on and the new sentence is a follow-up to it (same topic, a short reply, or an answer to their question), it is "person" with that member. If it is a new topic that another member\'s job owns, or for no one in particular, it is "team" with the one member (rarely two) whose job owns the topic. A member\'s name in the sentence means that member. Use only ids from the list.',
       prompt: `Crew:\n${people}\n\nCurrent conversation partner: ${target ?? 'none'}\nLast lines:\n${recent.slice(-4).join('\n') || '(none)'}\n\nThe founder now says: "${t.slice(0, 500)}"`,
-      schema: SCHEMA, timeoutMs: 6000,
-    }, { home: ctx.home, packs: ctx.packs });
+      schema: SCHEMA, timeoutMs: 12_000, fast: true,
+    }, { packs: ctx.packs });
     const who = [...new Set(ids(r.who).filter((id) => members.includes(id)))].slice(0, 2);
     if (r.mode === 'person' && (who[0] || target)) return out({ mode: 'person', who: [who[0] ?? target], via: 'model' });
     return out({ mode: 'team', who: who.length ? who : [members[0]], via: 'model' });
   } catch { return fallback(); }
-}
-
-/**
- * Gemini Decision 1 (the Decisions API): no text is written, each typed question comes back as a probability. One call: "is this a
- * follow-up to the person the founder is talking with?" and "whose job owns this?" (a choice among the crew).
- */
-export async function decide(ctx, text, members, { target = null, recent = [], key, model, fetchImpl = fetch } = {}) {
-  if (!key) throw new Error('no Gemini key');
-  const owners = Object.fromEntries(members.map((id) => { const m = ctx.member(id); return [id, `${m.name}, ${m.job || 'crew member'}. ${(m.function || '').slice(0, 140)}`]; }));
-  const partner = target ? ctx.member(target)?.name ?? target : null;
-  const questions = {
-    owner: { type: 'choice', instructions: 'Whose job owns what the founder is saying or asking about now?', criteria: owners },
-    ...(target ? { follow_up: { type: 'noul', instructions: `Is the founder's new sentence a follow-up to their conversation with ${partner} (the same topic, a short reply, or an answer to ${partner}'s question), and not a new topic?`, criteria: { true_description: `It continues the conversation with ${partner}.`, false_description: 'It is a new topic or a general question.' } } } : {}),
-  };
-  const input = `Conversation partner: ${partner ?? 'none'}\nLast lines:\n${recent.slice(-4).join('\n') || '(none)'}\n\nThe founder now says: "${text.slice(0, 500)}"`;
-  const res = await fetchImpl(`${GEMINI}/decisions`, { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ model, input, questions }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
-  const owner = members.includes(data.answers?.owner?.choice) ? data.answers.owner.choice : members[0];
-  if (target && (data.answers?.follow_up?.noul ?? 0) >= 0.5) return { mode: 'person', who: [target] };
-  return { mode: 'team', who: [owner] };
 }
 
 /** What the one who was asked says when the crew is sent somewhere, in the vorld's language and the mode's words (theme areas). */

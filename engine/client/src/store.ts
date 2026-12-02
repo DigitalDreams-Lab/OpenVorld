@@ -72,3 +72,6 @@ on('following', (ids: string[]) => setState({ following: ids }));   // the map s
 /** Tell the map who has a request waiting, so they walk over to the founder. */
 export const announceAsking = () => emit('asking', [...new Set(state.openWrits.map((w) => w.role))]);
 export function setOpenWrits(update: (list: OpenWrit[]) => OpenWrit[]) { setState((s) => ({ openWrits: update(s.openWrits) })); announceAsking(); }
+
+/** What this vorld calls its companion: the theme's own word for its job ("Secretary" in an office), else "Companion". */
+export const companionWord = (vorld: any): string => String(vorld?.theme?.companion?.job || 'Companion');

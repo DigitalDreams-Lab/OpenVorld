@@ -8,14 +8,17 @@ import { startServer, call, newVorld } from './helpers/server.mjs';
 const { pickVoices, genderOf, cleanGender, cleanLanguage, speechOf } = await import('../engine/server/voices.mjs');
 const { nameCalled, whoAnswers, transcribe, synthesize, voiceConfig, kokoroVoice } = await import('../engine/server/voice.mjs');
 const { mediate, ackFor } = await import('../engine/server/mediator.mjs');
-const { askJson, firstJson } = await import('../engine/server/think.mjs');
+const { askJson, firstJson, agentOf, thinking } = await import('../engine/server/think.mjs');
+const { fakeClaude } = await import('./helpers/agent.mjs');
 const { saveServices } = await import('../engine/server/services.mjs');
 const { ensureAllHands, deleteParty } = await import('../engine/server/parties.mjs');
 const { allPacks } = await import('../engine/server/vorld.mjs');
 
 const packs = allPacks();
 const services = (o) => saveServices(home, packs, o);
-const reset = () => services({ listen: { provider: 'none' }, speak: { provider: 'system' }, think: { provider: 'none' } });
+const reset = () => services({ listen: { provider: 'none' }, speak: { provider: 'system' } });
+// the quick model is the first agent installed here: a fake one that, unless a test says otherwise, answers nothing usable
+const agent = await fakeClaude({ after: (f) => process.on('exit', f) }, 'no json here');
 /** Swap the global fetch for one test; `reply(url, init)` answers. */
 async function withFetch(reply, fn) {
   const real = globalThis.fetch;
@@ -71,30 +74,24 @@ test('a name means that person, the whole crew means a few; talks go on and end 
   assert.deepEqual(await whoAnswers(ctx, 'crew, status please', members), members);
 });
 
-test('the quick model: Gemini, Gemini Decision 1 or any OpenAI-compatible model, JSON back, and a safe fallback when it fails', async () => {
-  services({ think: { provider: 'openai_compatible', base_url: 'http://localhost:11434/v1', model: 'llama3.2', key_input: '' } });
-  let sent;
-  await withFetch((url, init) => { sent = { url, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ choices: [{ message: { content: 'Sure! ```json\n{"mode":"team","who":["priya"]}\n```' } }] })); }, async () => {
-    const r = await mediate(ctx, 'What is our runway looking like?', members);
-    assert.deepEqual([r.mode, r.who, r.via], ['team', ['priya'], 'model']);
-    assert.equal(sent.url, 'http://localhost:11434/v1/chat/completions');
-    assert.equal(sent.body.model, 'llama3.2');
-    assert.match(sent.body.messages[0].content, /"type":"object"/, 'the schema is spelled out for a local model');
-  });
-  services({ think: { provider: 'gemini', model: 'gemini-decision-1', key_input: 'g-key' } });
-  await withFetch((url, init) => { sent = { url, key: init.headers['x-goog-api-key'], body: JSON.parse(init.body) }; return new Response(JSON.stringify({ answers: { owner: { choice: 'liam' } } })); }, async () => {
-    const r = await mediate(ctx, 'Is the server up?', members);
-    assert.deepEqual([r.who, r.via], [['liam'], 'decision']);
-    assert.match(sent.url, /\/v1beta\/decisions$/); assert.equal(sent.key, 'g-key');
-  });
-  services({ think: { provider: 'gemini', model: 'gemini-flash-latest' } });
-  await withFetch((url) => { sent = { url }; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"who":["maya"]}' }] } }] })); }, async () => {
-    assert.deepEqual(await askJson({ system: 's', prompt: 'p', schema: {} }, { home, packs }), { who: ['maya'] });
-    assert.match(sent.url, /models\/gemini-flash-latest:generateContent$/);
-  });
-  await withFetch(() => new Response('{}', { status: 500 }), async () => {
-    assert.equal((await mediate(ctx, 'something else entirely', members)).via, 'fallback', 'a failing model never throws');
-  });
+test('the quick model is the first agent installed, on its fastest model: JSON back, and a safe fallback when it fails', async () => {
+  agent.reply('Sure! ```json\n{"mode":"team","who":["priya"]}\n```');
+  const r = await mediate(ctx, 'What is our runway looking like?', members);
+  assert.deepEqual([r.mode, r.who, r.via], ['team', ['priya'], 'model']);
+  const seen = agent.seen();
+  assert.equal(seen.args[seen.args.indexOf('--model') + 1], 'haiku', 'routing uses the fastest model of the agent');
+  assert.match(seen.system, /"type":"object"/, 'the schema is spelled out in the instructions');
+  assert.equal(seen.args[seen.args.indexOf('--tools') + 1], '', 'no tools: it only answers');
+  assert.deepEqual(await whoAnswers(ctx, 'What is our runway looking like?', members), ['priya']);
+  agent.reply('{"who":["maya"]}');
+  assert.deepEqual(await askJson({ system: 's', prompt: 'p', schema: {} }, { packs }), { who: ['maya'] });
+  assert.equal(agent.seen().args[agent.seen().args.indexOf('--model') + 1], 'sonnet', 'drafting uses the middle model');
+  agent.reply('no json here');
+  assert.equal((await mediate(ctx, 'something else entirely', members)).via, 'fallback', 'a failing model never throws');
+  assert.equal(agentOf(packs, []), null, 'with no agent found there is no quick model');
+  assert.equal(agentOf(packs, ['my-own-thing']), null, 'an agent that cannot answer one question is not picked');
+  assert.equal(agentOf(packs, ['opencode', 'codex']).id, 'codex', 'Claude Code, Codex, Antigravity, then OpenCode');
+  assert.equal(thinking(packs), true);
   assert.throws(() => firstJson('no json here'), /JSON/);
   reset();
 });
@@ -132,6 +129,17 @@ test('the all-hands room: one per vorld, every agent in it, and it cannot be del
   assert.throws(() => deleteParty(ctx, room.party.id), /stays/);
 });
 
+test('a vorld with no crew yet can still be talked to out loud: the companion is the all-hands room', async (t) => {
+  await startServer(t);
+  const solo = await newVorld({ name: 'Solo Voice', crew: [] });
+  const room = (await call('GET', `${solo.root}/allhands`)).data;
+  assert.equal(room.members.length, 1, 'just the companion');
+  const said = await call('POST', `${solo.root}/voice/say`, { text: 'hello there, anyone?' });
+  assert.equal(said.status, 200);
+  assert.equal(said.data.mode, 'team');
+  assert.ok(room.members.includes(said.data.who?.[0] ?? room.members[0]));
+});
+
 test('the API: voice config, a voice chat with one member, a move with words of the mode, and the crew', async (t) => {
   await startServer(t);
   reset();
@@ -161,5 +169,7 @@ test('streamed text is spoken sentence by sentence, and stops where the metadata
   assert.deepEqual([r.done, r.rest], [['Hello boss.'], 'We shipped v2.1 today and']);
   r = sentencesOf('Next we plan the launch.\n```ov\n{"mood":"happy"}\n```', false);
   assert.deepEqual([r.done, r.closed], [['Next we plan the launch.'], true]);
+  r = sentencesOf('First, the plan.\n\nThen the details, in a second paragraph.', true);
+  assert.deepEqual([r.done, r.closed], [['First, the plan.', 'Then the details, in a second paragraph.'], false], 'every paragraph is spoken, not only the first');
   assert.deepEqual(spokenText('See **this** `code` at https://x.io 🎉 and @Liam, ok.'), ['See this code at and Liam, ok.']);
 });

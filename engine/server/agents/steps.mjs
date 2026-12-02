@@ -7,7 +7,7 @@ export const KIND = {
   Edit: 'tool.edit', edit: 'tool.edit', MultiEdit: 'tool.edit', NotebookEdit: 'tool.edit', edit_file: 'tool.edit', patch: 'tool.edit', apply_patch: 'tool.edit',
   Write: 'tool.write', write: 'tool.write', write_file: 'tool.write',
   Bash: 'tool.run', bash: 'tool.run', shell: 'tool.run', run_command: 'tool.run',
-  game_command: 'tool.vorld', vorld_info: 'tool.vorld', recall: 'tool.search', web_research: 'tool.web',
+  game_command: 'tool.vorld', vorld_info: 'tool.vorld', recall: 'tool.search',
   WebFetch: 'tool.web', webfetch: 'tool.web', WebSearch: 'tool.web', websearch: 'tool.web', fetch_url: 'tool.web', web: 'tool.web',
 };
 // the engine's own tools arrive as browser_open, or as mcp__ov_browser__browser_open (Claude Code), ov_browser.browser_open (Codex/Antigravity), or ov_browser_browser_open (OpenCode)

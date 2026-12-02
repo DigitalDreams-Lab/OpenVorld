@@ -3,7 +3,7 @@
 import { IconButton } from './IconButton';
 import { useEffect, useState } from 'react';
 import { api, artImage } from '../api';
-import { emit, getState, memberOf, setState, toast, useStore } from '../store';
+import { companionWord, emit, getState, memberOf, setState, toast, useStore } from '../store';
 import { play } from '../audio/sfx';
 import { loadGenerated } from '../game/pixels';
 import { Portrait } from './Portrait';
@@ -70,7 +70,7 @@ export function MemberSettings({ id }: { id: string }) {
   return (
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
       <div className="modal panel member-settings" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <header className="row between"><h2><bdi>{f.name}</bdi> <small>{c.role === 'companion' ? 'companion' : 'agent'}</small></h2><IconButton icon="close" title="Close" onClick={close} /></header>
+        <header className="row between"><h2><bdi>{f.name}</bdi> <small>{c.role === 'companion' ? companionWord(vorld).toLowerCase() : 'agent'}</small></h2><IconButton icon="close" title="Close" onClick={close} /></header>
         <div className="cs-grid">
           <div className="cs-preview">
             <Portrait role={id} avatar={c.role === 'agent' ? f.avatar : undefined} size={96} />

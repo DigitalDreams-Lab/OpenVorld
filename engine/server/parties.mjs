@@ -241,12 +241,14 @@ async function chain(ctx, tid, party, members, first, files, emit, voice = false
 
 // ---------- all hands ----------
 /**
- * The room where the whole crew is, kept for the vorld's lifetime: everything said to the crew out loud lands here, and every answer
+ * The room where the whole crew is (just the companion while there are no agents), kept for the vorld's lifetime: everything said to the crew out loud lands here, and every answer
  * too. Made the first time it is needed; members who joined since are added. Returns { party, thread }.
  */
 export function ensureAllHands(ctx) {
+  // a vorld with no crew yet still has someone to talk to: the companion is the whole room until agents join
   const agents = ctx.crew.filter((c) => c.role === 'agent').map((c) => c.id);
-  if (!agents.length) bad('the crew has no agents yet');
+  if (!agents.length) agents.push(...ctx.crew.filter((c) => c.role === 'companion').map((c) => c.id));
+  if (!agents.length) bad('there is no one to talk to yet');
   let party = listParties(ctx).find((p) => p.all_hands);
   if (!party) party = write(ctx, { id: crypto.randomUUID(), created_at: new Date().toISOString(), name: 'All hands', goal: 'The whole crew in one room: talk to everyone here, and only the right person answers.', members: agents, all_hands: true });
   else if (agents.some((m) => !party.members.includes(m)) || party.members.some((m) => !agents.includes(m))) party = write(ctx, { ...party, members: agents });

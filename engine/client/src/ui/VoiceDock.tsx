@@ -1,6 +1,6 @@
 // Talking with the crew out loud: one round button (or hold Space). Speak, and the right crew member answers in their own voice;
 // everything said to the whole crew lands in the "All hands" room. A call with one member starts from their panel. When nothing
-// is set up to hear the founder, the button says where to set it up instead.
+// is set up to hear the founder, there is no button at all: voice is set up in Settings > Voice.
 import { play } from '../audio/sfx';
 import { memberOf, setState, useStore } from '../store';
 import { openAllHandsRoom } from './allHands';
@@ -54,13 +54,7 @@ export function VoiceDock() {
   const nearName = v.near ? memberOf(v.near)?.name ?? null : null, audience = nearName ?? 'All hands';
   if (talkingTo || partyId || modal) return null;                            // a panel is open: a call's captions and its hang-up button are in the panel
   if (!cfg) return null;
-  // nothing hears the founder yet: one quiet button that opens Settings, where it is picked
-  if (!cfg.listen.ready && !active) return (
-    <div className="voice-dock off" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      <button type="button" className="voice-btn setup" aria-label="Set up talking out loud" title={cfg.listen.missing ? `To talk out loud, ${cfg.listen.missing}` : 'Pick who hears you in Settings > Voice and web'} onClick={() => { play('ui.open'); setState({ modal: 'settings' }); }}><Mic /></button>
-      <small className="voice-hint">Set up voice in Settings</small>
-    </div>
-  );
+  if (!cfg.listen.ready && !active) return null;                            // nothing hears the founder: no voice in the app until it is set up in Settings > Voice
   // the caption opens where the conversation is: the chat with the crew member you are talking with, or the all-hands room
   const openChat = async () => {
     play('ui.open');

@@ -90,4 +90,7 @@ test('the office art is served per vorld, graded toward its brand and cached', a
   const view = (await call('GET', `${c.root}/vorld`)).data;
   assert.equal(view.scenery.kind, 'office');
   assert.deepEqual(view.office.brand, ['#1c71ef']);
+  assert.equal(view.theme.companion.job, 'Secretary', 'an office calls its companion a secretary (the panels use the theme\'s word)');
+  const village = await newVorld({ name: 'Village Co' });
+  assert.equal((await call('GET', `${village.root}/vorld`)).data.theme.companion.job, undefined, 'a village keeps "companion"');
 });

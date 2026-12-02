@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor, cleanProfile, applyProfile, cleanObjectives, deleteVorld } from './vorld.mjs';
 import { officeArt, deskCells, logoForVorld, brandColors, saveLogoUpload } from './office-art.mjs';
 import { startDrop, dropState, dropLogo } from './drop.mjs';
-import { webResearch } from './web.mjs';
+import { thinkChoices, agentsOf } from './think.mjs';
 import { servicesView, saveServices } from './services.mjs';
 import { voiceConfig, speechToken, transcribe, synthesize, whoAnswers } from './voice.mjs';
 import { mediate, lastLines, ackFor, IDLE_MS } from './mediator.mjs';
@@ -85,7 +85,7 @@ function vorldView(ctx) {
         brain: c.brain ?? null, brain_label: b.provider === 'none' ? null : `${b.label}${b.model ? ' · ' + b.model : ''}`, working: working.has(c.id),
         benches: benchesOf(ctx, c.id) };
     }),
-    theme: { palette: ctx.theme.palette ?? {}, buildings: ctx.theme.buildings ?? {}, strings: ctx.theme.strings ?? {}, areas: ctx.theme.areas ?? {}, hint: ctx.theme.hint ?? '', private_place: ctx.theme.private_place ?? 'house' },
+    theme: { palette: ctx.theme.palette ?? {}, companion: ctx.theme.companion ?? {}, buildings: ctx.theme.buildings ?? {}, strings: ctx.theme.strings ?? {}, areas: ctx.theme.areas ?? {}, hint: ctx.theme.hint ?? '', private_place: ctx.theme.private_place ?? 'house' },
     interactions: { reactions: ctx.interactions.reactions ?? {}, chat: ctx.interactions.agent?.chat ?? {} },
     permissions: { answers: k.permissions?.permissions?.answers ?? [], capabilities: Object.fromEntries(Object.entries(k.permissions?.permissions?.capabilities ?? {}).map(([id, c]) => [id, { label: c.label ?? id, risk: c.risk ?? 'medium', seal: c.seal ?? null }])) },
     benches: { base: benchBase(ctx).path, custom: benchBase(ctx).custom },
@@ -229,7 +229,14 @@ route('DELETE', '/api/vorlds/:id/logo', ({ p }) => {
   return vorldView(next);
 });
 // start from a link (drop.mjs): the job reads the site and drafts a vorld for the new-vorld form; nothing is created
-route('POST', '/api/drop', async ({ req }) => { const b = await body(req); return { id: startDrop(b.website, { home: HOME, packs: allPacks(), mode: b.mode === 'office' ? 'office' : 'village' }) }; });
+// the agents and models that can read a site, and the default one (think.mjs); a chosen pair must be one of them
+route('GET', '/api/drop/agents', () => thinkChoices(allPacks()));
+route('POST', '/api/drop', async ({ req }) => {
+  const b = await body(req), packs = allPacks();
+  const agent = typeof b.agent === 'string' && b.agent ? b.agent : null, model = typeof b.model === 'string' && /^[\w.:/@+-]{1,100}$/.test(b.model) ? b.model : null;
+  if (agent && !agentsOf(packs).some((a) => a.id === agent)) fail(`${agent.slice(0, 40)} is not installed on this computer`);
+  return { id: startDrop(b.website, { home: HOME, packs, mode: b.mode === 'office' ? 'office' : 'village', agent, model }) };
+});
 route('GET', '/api/drop/:id', ({ p }) => dropState(p.id) ?? fail('that link was read too long ago: drop it again', 404));
 route('GET', '/api/drop/:id/logo', ({ p, res }) => {
   const logo = dropLogo(p.id);
@@ -674,7 +681,6 @@ route('POST', '/api/vorlds/:id/browser/:role/:tool', async ({ p, q, req }) => {
   const thread = q.get('thread') ? (() => { try { return getThread(ctx, q.get('thread')); } catch { return null; } })() : null;
   // a site without a writ becomes a writ card in the member's thread right away (the brain is waiting on this call)
   const onRequest = (a) => { if (thread) requestAccess(ctx, thread, p.role, [a], (ev) => emit({ type: 'thread.event', thread: thread.id, role: p.role, kind: thread.kind, party: thread.party, ev })); };
-  if (p.tool === 'web_research') { try { return { ok: true, output: await webResearch(ctx, p.role, await body(req), { onRequest }) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'recall') { try { return { ok: true, output: recall(ctx, p.role, await body(req), thread?.id) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'secret_ask') { try { return { ok: true, output: askSecret(ctx, p.role, await body(req), onRequest) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   try {
