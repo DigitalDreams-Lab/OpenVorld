@@ -169,5 +169,7 @@ test('streamed text is spoken sentence by sentence, and stops where the metadata
   assert.deepEqual([r.done, r.rest], [['Hello boss.'], 'We shipped v2.1 today and']);
   r = sentencesOf('Next we plan the launch.\n```ov\n{"mood":"happy"}\n```', false);
   assert.deepEqual([r.done, r.closed], [['Next we plan the launch.'], true]);
+  r = sentencesOf('First, the plan.\n\nThen the details, in a second paragraph.', true);
+  assert.deepEqual([r.done, r.closed], [['First, the plan.', 'Then the details, in a second paragraph.'], false], 'every paragraph is spoken, not only the first');
   assert.deepEqual(spokenText('See **this** `code` at https://x.io 🎉 and @Liam, ok.'), ['See this code at and Liam, ok.']);
 });

@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.5 - 2026-12-02
+
+- The whole reply is read aloud, not only its first paragraph (up to the length limit; a code block still ends the spoken part), and the voice prompt now asks for a few plain spoken sentences.
+
 ## 0.28.4 - 2026-12-02
 
 - Talking out loud to a vorld with no crew yet works: the companion is the all-hands room until agents join, instead of the error "the crew has no agents yet".
