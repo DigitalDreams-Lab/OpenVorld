@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.6 - 2026-12-02
+
+- The All hands row in the Party Hall shows as soon as anyone is in the vorld, so with no agents yet you can open the conversation you had with the companion; it was hidden until the first agent joined.
+
 ## 0.28.5 - 2026-12-02
 
 - The whole reply is read aloud, not only its first paragraph (up to the length limit; a code block still ends the spoken part), and the voice prompt now asks for a few plain spoken sentences.

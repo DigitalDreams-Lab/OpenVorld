@@ -15,7 +15,7 @@ export function PartyHall() {
   const vorld = useStore((s) => s.vorld);
   const edit = useStore((s) => s.partyEdit);
   const parties: any[] = (vorld.parties ?? []).filter((p: any) => !p.all_hands);       // parties only: the all-hands room has its own row
-  const agents = (vorld.crew ?? []).some((c: any) => c.role === 'agent');
+  const agents = (vorld.crew ?? []).length > 0;       // the room is there as soon as anyone is: with no agents yet, it is the companion's
   const open = (id: string) => { play('ui.open'); setState({ modal: null, partyEdit: null, talkingTo: null, partyId: id }); };
   const editing = edit === null ? null : edit === '' ? {} : parties.find((p) => p.id === edit) ?? null;
   return (
