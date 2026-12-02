@@ -2,6 +2,10 @@
 
 Every commit bumps the version (see [Versioning](CONTRIBUTING.md#versioning)): patch for fixes, polish, art and docs; minor for anything new or a changed data or pack format. Upgrading is covered in [docs/UPGRADING.md](docs/UPGRADING.md).
 
+## 0.28.1 - 2026-12-02
+
+- A menu next to the website box lists every agent found with its models; it stays automatic until you pick. An agent that is not signed in (an expired Claude Code login, say) is skipped for the next one, and a bad answer from an agent that ran is not retried elsewhere. The menu is compact and the row wraps on a narrow window.
+
 ## 0.28.0 - 2026-12-02
 
 - Simpler setup. Reading a website and the quick thinking (who a spoken sentence is for, drafting a vorld from a link) now use the first agent already installed and signed in on this computer, in this order: Claude Code, Codex, Antigravity, OpenCode, then any other. Routing uses its fastest model and drafting its middle one. No key, no setting.

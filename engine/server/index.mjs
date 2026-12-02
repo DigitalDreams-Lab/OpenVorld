@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listVorlds, vorldCtx, saveVorld, createVorld, cleanMember, detected, migrateVorlds, addYourselfMessage, modesFor, cleanProfile, applyProfile, cleanObjectives, deleteVorld } from './vorld.mjs';
 import { officeArt, deskCells, logoForVorld, brandColors, saveLogoUpload } from './office-art.mjs';
 import { startDrop, dropState, dropLogo } from './drop.mjs';
+import { thinkChoices, agentsOf } from './think.mjs';
 import { servicesView, saveServices } from './services.mjs';
 import { voiceConfig, speechToken, transcribe, synthesize, whoAnswers } from './voice.mjs';
 import { mediate, lastLines, ackFor, IDLE_MS } from './mediator.mjs';
@@ -228,7 +229,14 @@ route('DELETE', '/api/vorlds/:id/logo', ({ p }) => {
   return vorldView(next);
 });
 // start from a link (drop.mjs): the job reads the site and drafts a vorld for the new-vorld form; nothing is created
-route('POST', '/api/drop', async ({ req }) => { const b = await body(req); return { id: startDrop(b.website, { home: HOME, packs: allPacks(), mode: b.mode === 'office' ? 'office' : 'village' }) }; });
+// the agents and models that can read a site, and the default one (think.mjs); a chosen pair must be one of them
+route('GET', '/api/drop/agents', () => thinkChoices(allPacks()));
+route('POST', '/api/drop', async ({ req }) => {
+  const b = await body(req), packs = allPacks();
+  const agent = typeof b.agent === 'string' && b.agent ? b.agent : null, model = typeof b.model === 'string' && /^[\w.:/@+-]{1,100}$/.test(b.model) ? b.model : null;
+  if (agent && !agentsOf(packs).some((a) => a.id === agent)) fail(`${agent.slice(0, 40)} is not installed on this computer`);
+  return { id: startDrop(b.website, { home: HOME, packs, mode: b.mode === 'office' ? 'office' : 'village', agent, model }) };
+});
 route('GET', '/api/drop/:id', ({ p }) => dropState(p.id) ?? fail('that link was read too long ago: drop it again', 404));
 route('GET', '/api/drop/:id/logo', ({ p, res }) => {
   const logo = dropLogo(p.id);

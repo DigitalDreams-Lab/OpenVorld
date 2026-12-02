@@ -703,3 +703,6 @@ select.field.small { padding-right: 26px; }
 /* Claude Code signed out: the sign-in under the error in a chat */
 .claude-signin { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px 22px; align-items: flex-start; }
 .claude-signin .row { gap: 6px; }
+
+.from-link .pf-row { flex-wrap: wrap; row-gap: 6px; } .from-link .pf-row .field.grow { flex: 1 1 150px; min-width: 150px; width: auto; }
+.from-link .drop-model { flex: 0 0 116px; width: 116px; min-width: 0; padding: 7px 24px 7px 8px; font-size: 13px; }

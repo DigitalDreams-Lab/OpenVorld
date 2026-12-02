@@ -50,13 +50,19 @@ export function FromLink({ mode, ready, onDraft }: { mode: string; ready: boolea
   const [link, setLink] = useState('');
   const [job, setJob] = useState<{ id: string; steps: Step[]; brand: any; done: boolean } | null>(null);
   const [error, setError] = useState('');
+  // which agent and model reads the site: every agent found, with its models; the default is preselected
+  const [choices, setChoices] = useState<{ agents: { id: string; label: string; models: string[]; model: string; broken: boolean }[]; default: { agent: string; model: string } | null } | null>(null);
+  const [pick, setPick] = useState(''), [touched, setTouched] = useState(false);       // untouched = automatic: the first agent that works, skipping one that fails
+  const loadChoices = () => api('/drop/agents').then((c) => { setChoices(c); setPick((p) => (touched && p ? p : c.default ? `${c.default.agent}|${c.default.model}` : '')); }).catch(() => setChoices(null));
+  useEffect(() => { void loadChoices(); }, []);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   const start = async () => {
     setError(''); setJob(null);
     if (!ready) { setError('This needs an agent installed on this computer and signed in: Claude Code, Codex, Antigravity or OpenCode.'); return; }
     try {
-      const { id } = await api('/drop', { body: { website: link, mode } });
+      const [agent, model] = touched ? pick.split('|') : [];
+      const { id } = await api('/drop', { body: { website: link, mode, ...(agent ? { agent, model } : {}) } });
       for (;;) {
         await new Promise((r) => setTimeout(r, 700));
         if (!alive.current) return;
@@ -71,6 +77,7 @@ export function FromLink({ mode, ready, onDraft }: { mode: string; ready: boolea
         return;
       }
     } catch (e: any) { if (alive.current) { setError(e.message); play('ui.error'); } }
+    finally { if (alive.current && !touched) void loadChoices(); }       // an agent that failed is marked, and the default moves to the next
   };
   const running = !!job && !job.done && !error;
   return (
@@ -78,6 +85,15 @@ export function FromLink({ mode, ready, onDraft }: { mode: string; ready: boolea
       <div className="pf-row">
         <input className="field grow" dir="auto" inputMode="url" spellCheck={false} value={link} placeholder="lanterntea.com" aria-label="Website" disabled={running} onChange={(e) => setLink(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim() && !running) void start(); } }} />
+        {choices && choices.agents.length > 0 && (
+          <select className="field drop-model" aria-label="Which agent and model reads it" title="The agent and model that read the site and draft the vorld" value={pick} disabled={running} onChange={(e) => { setPick(e.target.value); setTouched(true); }}>
+            {choices.agents.map((a) => (
+              <optgroup key={a.id} label={`${a.label}${a.broken ? ' (not working)' : ''}`}>
+                {(a.models.length ? a.models : ['']).map((m) => <option key={m} value={`${a.id}|${m}`}>{m || 'default model'}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        )}
         <button type="button" className="btn small" disabled={!link.trim() || running} onClick={() => void start()}>{running ? 'Reading…' : 'Read it'}</button>
       </div>
       {!ready && <p className="muted small">Reading a site needs an agent installed on this computer and signed in: Claude Code, Codex, Antigravity or OpenCode.</p>}

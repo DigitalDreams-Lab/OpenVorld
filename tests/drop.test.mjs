@@ -155,3 +155,39 @@ test('the API: a vorld is founded with the profile and the logo of a drop; Setti
   assert.equal((await call('DELETE', `${w.root}/logo`)).data.vorld.logo_revision, '');
   assert.ok(fs.existsSync(home));
 });
+
+test('an agent that is not signed in is skipped for the next one, and the menu lists every agent with its models', async (t) => {
+  const { askJson, thinkChoices, forgetBroken } = await import('../engine/server/think.mjs');
+  const { detected } = await import('../engine/server/vorld.mjs');
+  forgetBroken();
+  // Claude Code is installed but its sign-in expired; another agent (a pack's command) answers
+  const claude = await fakeClaude(t, '{}', { fail: 'Failed to authenticate: OAuth session expired' });
+  const bin = path.join(os.tmpdir(), `ov-second-${process.pid}`);
+  fs.writeFileSync(bin, `#!${process.execPath}\nif (process.argv[2] === '--version') { console.log('1.0'); process.exit(0); }\nprocess.stdin.resume().on('end', () => console.log('{"name":"Second"}'));\n`, { mode: 0o755 });
+  fs.mkdirSync(path.join(home, 'packs'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'packs', 'second.yaml'), `kind: providers\nversion: 1\nproviders:\n  second-agent:\n    label: Second Agent\n    drivers:\n      command:\n        detect: ["${bin}", "--version"]\n        run: ["${bin}"]\n    models: { source: static, values: [fast-one, big-one] }\n`);
+  t.after(() => { fs.rmSync(bin, { force: true }); fs.rmSync(path.join(home, 'packs', 'second.yaml'), { force: true }); detected(true); forgetBroken(); });
+  detected(true);
+  const packs = allPacks(), found = ['claude-code', 'second-agent'];       // whatever else this computer has installed stays out of it
+  assert.deepEqual(await askJson({ system: 's', prompt: 'p', schema: {} }, { packs, found }), { name: 'Second' }, 'the agent that works answers');
+  const before = claude.seen().stdin;
+  assert.deepEqual(await askJson({ system: 's', prompt: 'p2', schema: {} }, { packs, found }), { name: 'Second' });
+  assert.equal(claude.seen().stdin, before, 'a failing agent is not asked again for a while');
+  const c = await thinkChoices(packs, found);
+  assert.deepEqual(c.agents.map((a) => [a.id, a.broken]), [['claude-code', true], ['second-agent', false]]);
+  assert.deepEqual(c.agents[1].models, ['fast-one', 'big-one']);
+  assert.equal(c.default.agent, 'second-agent', 'the default skips the one that is not working');
+  // a chosen agent is the only one asked, with the chosen model; no silent fallback
+  await assert.rejects(askJson({ system: 's', prompt: 'p', schema: {}, agent: 'claude-code', model: 'haiku' }, { packs, found }), /OAuth session expired/);
+  assert.equal(claude.seen().args[claude.seen().args.indexOf('--model') + 1], 'haiku');
+  await assert.rejects(askJson({ system: 's', prompt: 'p', schema: {}, agent: 'nope' }, { packs, found }), /not installed/);
+});
+
+test('the API: the menu of agents, and a chosen agent that is not installed is refused', async (t) => {
+  await startServer(t);
+  await fakeClaude(t);
+  const menu = (await call('GET', '/api/drop/agents')).data;
+  assert.ok(menu.agents.some((a) => a.id === 'claude-code' && a.models.includes('haiku')));
+  assert.ok(menu.default.agent);
+  assert.equal((await call('POST', '/api/drop', { website: 'lanterntea.com', agent: 'nope' })).status, 400);
+});

@@ -34,8 +34,8 @@ const STEPS = [
 
 const view = (j) => ({ id: j.id, done: j.done, logo: !!j.logoImage, error: j.error ?? null, steps: j.steps, brand: j.brand ?? null, draft: j.draft ?? null });
 
-/** Start a job for `website` (mode: the look picked in the form, it shapes the crew). Returns the job id at once. */
-export function startDrop(website, { home, packs, mode = 'village', allowPrivate = false } = {}) {
+/** Start a job for `website` (mode: the look picked in the form, it shapes the crew; agent and model: the founder's choice, else the first agent that works). Returns the job id at once. */
+export function startDrop(website, { home, packs, mode = 'village', allowPrivate = false, agent = null, model = null } = {}) {
   const url = siteUrl(website);                                            // a bad address is refused before any job exists
   if (!thinking(packs)) throw new ThinkError('starting from a link needs an agent installed on this computer and signed in (Claude Code, Codex, Antigravity or OpenCode)', 503);
   const now = Date.now();
@@ -43,7 +43,7 @@ export function startDrop(website, { home, packs, mode = 'village', allowPrivate
   if (jobs.size >= MAX_JOBS) throw Object.assign(new Error('too many links at once: wait for one to finish'), { status: 429 });
   const job = { id: crypto.randomUUID(), at: now, done: false, steps: STEPS.map(([id, label]) => ({ id, label, state: 'wait', detail: '' })) };
   jobs.set(job.id, job);
-  void run(job, url, { home, packs, mode, allowPrivate });
+  void run(job, url, { home, packs, mode, allowPrivate, agent, model });
   return job.id;
 }
 
@@ -51,7 +51,7 @@ export function dropState(id) { const j = jobs.get(id); return j ? view(j) : nul
 /** The logo found on the site: { mime, data (base64) } or null. */
 export const dropLogo = (id) => jobs.get(id)?.logoImage ?? null;
 
-async function run(job, url, { home, packs, mode, allowPrivate }) {
+async function run(job, url, { home, packs, mode, allowPrivate, agent, model }) {
   const step = (id) => job.steps.find((s) => s.id === id);
   const go = (id, detail = '') => { const s = step(id); s.state = 'run'; s.detail = detail; };
   const ok = (id, detail = '') => { const s = step(id); s.state = 'done'; s.detail = detail; };
@@ -72,7 +72,7 @@ async function run(job, url, { home, packs, mode, allowPrivate }) {
     } catch (e) { skip('read', e.message); }
 
     go('design');
-    const draft = await designVorld(site, { home, packs, mode, allowPrivate });
+    const draft = await designVorld(site, { home, packs, mode, allowPrivate, agent, model });
     job.brand = { ...job.brand, title: draft.name, colors: draft.brand.colors };
     job.draft = { ...draft, logo: !!job.logoImage };
     ok('design', `${draft.name}: ${draft.crew.length} crew members`);

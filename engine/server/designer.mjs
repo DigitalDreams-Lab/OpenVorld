@@ -99,7 +99,7 @@ export function cleanDesign(out, site) {
 }
 
 /** What was read from a site → a draft vorld (see cleanDesign). Needs an agent installed on this computer (think.mjs). */
-export async function designVorld(site, { home, packs, mode = 'village', allowPrivate = false, fetchImpl } = {}) {
+export async function designVorld(site, { home, packs, mode = 'village', allowPrivate = false, agent = null, model = null } = {}) {
   const [logo, share] = await Promise.all([site.logo_image ?? fetchImage(site.logo, { allowPrivate }), site.image && site.image !== site.logo ? fetchImage(site.image, { allowPrivate }) : null]);
   const logoColors = logo ? logoPalette(logo.data) : [], shareColors = share ? logoPalette(share.data) : [];
   const images = [logo, share].filter(Boolean);
@@ -107,7 +107,7 @@ export async function designVorld(site, { home, packs, mode = 'village', allowPr
   let last;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const out = await askJson({ system: systemFor(mode), prompt: promptFor(site, logoColors, shareColors), schema: schemaFor(mode), images, timeoutMs: 180_000 }, { packs });
+      const out = await askJson({ system: systemFor(mode), prompt: promptFor(site, logoColors, shareColors), schema: schemaFor(mode), images, timeoutMs: 180_000, agent, model }, { packs });
       return cleanDesign(out, { ...site, logo_colors: logoColors, share_colors: shareColors });
     } catch (e) { last = e; if (e?.status === 401 || e?.status === 503) throw e; }
   }
