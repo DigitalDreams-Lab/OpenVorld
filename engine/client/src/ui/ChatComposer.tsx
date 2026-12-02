@@ -61,7 +61,7 @@ type Draft=ReturnType<typeof useChatDraft>;
 export function ChatComposer({draft,placeholder,working,onStop,extra,children,hint,queued,mentionMembers=[]}:{draft:Draft;placeholder:string;working:boolean;onStop:()=>void;extra?:ReactNode;children?:ReactNode;hint?:ReactNode;queued?:ReactNode;mentionMembers?:MentionMember[]}) {
   const input=useRef<HTMLInputElement>(null);
   const textarea=useRef<HTMLTextAreaElement>(null), listId=useId();
-  const [caret,setCaret]=useState(0),[selected,setSelected]=useState(0),[dismissed,setDismissed]=useState(false);
+  const [caret,setCaret]=useState(0),[selected,setSelected]=useState(0),[dismissed,setDismissed]=useState(false),[more,setMore]=useState(false);
   // a call is on: what you say appears in this box as you speak (and is sent when you stop); the chat itself shows the answers
   const voice=useVoice(), calling=voice.mode!=='off';
   const partner=voice.target?memberOf(voice.target)?.name:null;
@@ -86,12 +86,14 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
     <div className="composer-hint voice-status"><b>{partner?`Talking with ${partner}`:'All hands'}</b> · {status}</div>
     {children}
   </div>;
-  return <div className="composer">
+  return <div className={`composer${more?' more-open':''}`}>
     {queued}
     {draft.files.length>0&&<div className="pending-files" aria-label="Files to send">{draft.files.map(f=><div className="pending-file" key={f.id}>
       {f.preview&&<img src={f.preview} alt={f.name}/>}<span><b dir="auto">{f.name}</b><small>{fileSize(f.size)}{f.uploaded?' · Ready':''}</small></span><button className="x" disabled={draft.busy} aria-label={`Remove ${f.name}`} onClick={()=>draft.remove(f.id)}>✕</button>
     </div>)}</div>}
     {draft.error&&<div className="composer-error" role="alert">{draft.error} Your draft is kept; you can retry.</div>}
+    {/* phone only (hidden by CSS elsewhere): folds the file button and the folder picker away to leave room for the chat */}
+    <button type="button" className="btn composer-more" aria-expanded={more} aria-label={more?'Hide attach and folder options':'Attach a file or choose a folder'} title={more?'Hide options':'Attach a file or choose a folder'} onClick={()=>setMore(!more)}>{more?'−':'+'}</button>
     <div className="composer-input">
       {suggestions.length>0&&<div id={listId} className="mention-suggestions" role="listbox" aria-label="Mention crew members">
         {suggestions.map((m,i)=><button type="button" id={`${listId}-${i}`} key={m.id} role="option" aria-selected={i===active} className={i===active?'selected':''} onPointerDown={e=>e.preventDefault()} onClick={()=>insert(m)}><strong dir="auto">@{m.name}</strong>{m.job&&<small dir="auto">{m.job}</small>}</button>)}
@@ -114,12 +116,11 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
     </div>
     <div className="composer-actions">
       <input ref={input} type="file" multiple hidden onChange={e=>{if(e.target.files)draft.addFiles(e.target.files);e.target.value='';}}/>
-      <button className="btn small" title="Attach files" aria-label="Attach files" disabled={draft.busy} onClick={()=>input.current?.click()}>＋ File</button>
-      {extra}
-      {mainAction(working,hasContent)==='stop'
+      <span className="composer-tray"><button className="btn small" title="Attach files" aria-label="Attach files" disabled={draft.busy} onClick={()=>input.current?.click()}>＋ File</button>{extra}</span>
+      <span className="composer-send">{mainAction(working,hasContent)==='stop'
         ?<button className="btn small" aria-label="Stop the current reply" onClick={onStop}>Stop</button>
         :<button className="btn small primary" disabled={draft.busy||!hasContent} aria-label={working?'Send now: stop the current reply and send this message':undefined} title={working?'Enter: stop the current reply and send this now':undefined} onClick={()=>void draft.send()}>{draft.busy?'Sending…':'Send'}</button>}
-      {working&&hasContent&&<button className="btn small" disabled={draft.busy} aria-label="Add to the queue: sent when the current reply is done" title="Ctrl+Enter (Cmd+Enter on Mac): sent when the current reply is done" onClick={()=>void draft.send(undefined,false,'queue')}>Queue</button>}
+      {working&&hasContent&&<button className="btn small" disabled={draft.busy} aria-label="Add to the queue: sent when the current reply is done" title="Ctrl+Enter (Cmd+Enter on Mac): sent when the current reply is done" onClick={()=>void draft.send(undefined,false,'queue')}>Queue</button>}</span>
     </div>
     {hint??<div className="composer-hint">{working?'Enter sends now and stops the current reply · Ctrl+Enter queues it · Shift+Enter for a new line':'Drop or paste files to attach · Shift+Enter for a new line'}</div>}
     {children}

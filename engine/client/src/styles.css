@@ -369,6 +369,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .pending-file > span { min-width: 0; } .pending-file b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 220px; }
 .pending-file small { display: block; opacity: .75; }
 .composer-hint { grid-column: 1 / -1; font-size: 10px; opacity: .75; }
+.composer-tray, .composer-send { display: contents; } .composer-more { display: none; }
 .composer-error { grid-column: 1 / -1; font-size: 12px; color: var(--danger); }
 .convo { position: relative; }
 .chat-drop-hint { position: absolute; inset: 0; z-index: 10; pointer-events: none; display: grid; place-items: center; background: color-mix(in srgb, var(--parchment) 94%, transparent); color: var(--ink); border: 4px dashed var(--turquoise); padding: 20px; font-weight: 800; text-align: center; }
@@ -671,14 +672,22 @@ select.field.small { padding-right: 26px; }
 .composer-actions .btn.hangup { background: var(--danger); color: #fff; } .composer-actions .btn.on-mute { background: var(--clay); color: #fff; } .composer-actions .btn svg { margin-right: 4px; }
 .voice-status { opacity: 1; } .voice-status b { color: var(--lapis); }
 .composer.calling textarea { cursor: default; }
-/* Phone: stack the profile card under the buttons. The column must not wrap, or the cards stretch to the widest
-   item and a button row wider than the screen pushes the profile card off the right edge with it. */
+/* Phone: the profile card sits full size under the button row. The column must not wrap, or the cards stretch to the
+   widest item. The word on the Deeds button is hidden so all four buttons fit on one line (they keep their title). */
 @media (max-width: 640px) {
   .hud { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
-  .hud-right { order: -1; margin-left: auto; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  /* the button row starts at the card's left edge; each button is as wide as its content, Settings and Home are squares */
+  .hud-right { order: -1; width: calc(100% + 12px); margin: 0 -6px; gap: 8px; flex-wrap: nowrap; justify-content: flex-start; } /* the card's ring sticks out 6px: line up with it */
+  .hud-right .btn { box-sizing: border-box; height: 40px; padding: 0 12px; justify-content: center; }
+  .hud-right .btn:nth-child(-n+2) { flex: 0 1 auto; min-width: 0; }
+  .hud-right .btn:nth-child(n+3) { flex: none; width: 40px; padding: 0; }
   .hud-left { min-width: 0; max-width: 100%; align-self: stretch; box-sizing: border-box; }
   .hud-title { max-width: 100%; }
+  .hud-deeds-label { display: none; }
 }
+/* narrower phones: the word on Parties goes too, then the deeds total and some padding */
+@media (max-width: 420px) { .hud-parties-label { display: none; } }
+@media (max-width: 380px) { .hud-total { display: none; } }
 .party-item.all-hands { border-style: solid; background: color-mix(in srgb, var(--parchment) 70%, #fffaf0); }
 .voice-mute { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--ink); background: #fffaf0; color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 var(--ink), 0 6px 14px rgba(0,0,0,.35); }
 .voice-mute svg { width: 30px; height: 30px; } .voice-mute:hover { transform: translateY(-1px); }
@@ -734,6 +743,10 @@ select.field.small { padding-right: 26px; }
   .endpoint.endpoint-row > input, .endpoint.endpoint-row > .key-box { grid-column: 1 / -1; }
   .form-row { grid-template-columns: 96px minmax(0, 1fr); }
 
+  /* voice and web services: the label and help text on top, the dropdown full width below */
+  .service-pick { grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: stretch; }
+  .service-fields { grid-template-columns: minmax(0, 1fr); }
+
   /* folder picker: the path gets room, the button drops to the next line when it must */
   .fp-bar { flex-wrap: wrap; }
   .fp-path { flex: 1 1 150px; }
@@ -744,15 +757,8 @@ select.field.small { padding-right: 26px; }
 
   /* the walking hint spans the bottom, with the crew bar above it */
   .hint { left: 12px; right: 12px; transform: none; text-align: center; font-size: 13px; }
-  .crew-bar { bottom: 66px; }
-}
-
-/* very narrow phones: the action icons sit beside the portrait, the name and tags get the full width below */
-@media (max-width: 360px) {
-  .cp-head { grid-template-columns: 64px minmax(0, 1fr); grid-template-areas: "face acts" "who who"; row-gap: 6px; }
-  .cp-head > .portrait { grid-area: face; }
-  .cp-head > .cp-actions { grid-area: acts; justify-self: end; margin: 0; }
-  .cp-head > .cp-who { grid-area: who; }
+  .crew-bar { bottom: 12px; }
+  .game.has-hint .crew-bar { bottom: 66px; }
 }
 
 /* touch screens: bigger tap targets */
@@ -765,3 +771,54 @@ select.field.small { padding-right: 26px; }
   .link-btn { padding: 6px 0; }
   .cb-item { padding: 4px; } .cb-item.cb-add { width: 40px; height: 40px; padding: 0; }
 }
+
+/* phone: a compact chat, so the messages get most of the screen.
+   The header is one short row, the chat tabs and suggestions are one slim line, the message box is one line. */
+@media (max-width: 640px) {
+  .member-panel, .member-panel.wide { top: 8px; right: 8px; bottom: 8px; left: 8px; width: auto; }
+
+  .cp-head { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: none; align-items: center; gap: 8px; padding: 6px 8px; border-bottom-width: 2px; }
+  .cp-head > .portrait { width: 40px !important; height: 40px !important; }
+  .cp-head > .portrait, .cp-head > .cp-actions, .cp-head > .cp-who { grid-area: auto; }
+  .cp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  .cp-name { flex: 1 1 100%; font-size: 18px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cp-job { margin: 0; } .cp-meta { margin: 0; font-size: 11px; line-height: 16px; }
+  .cp-actions { margin: 0; gap: 0; }
+  .cp-actions .icon-btn { width: 34px; height: 34px; }
+  .cp-title { display: none; }
+
+  .thread-tabs { padding: 4px 8px; }
+  .thread-tabs .thread-tab { height: 32px; }
+  .thread-tabs .btn.thread-add { width: 32px; height: 32px; }
+
+  .messages { padding: 8px; gap: 6px; }
+  .msg { line-height: 1.4; max-width: 96%; }
+  .msg.me, .msg.them .bubble, .turn-body .bubble { padding: 6px 9px; }
+
+  .options { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 4px 8px; scrollbar-width: none; }
+  .options::-webkit-scrollbar { display: none; }
+  .option { flex: none; white-space: nowrap; padding: 4px 10px; font-size: 13px; }
+
+  .composer { padding: 6px 8px; gap: 4px; border-top-width: 2px; }
+  /* one line = the same 40px as the + and Send buttons; the box grows with what you type (browsers without field-sizing keep one scrolling line) */
+  .composer textarea { box-sizing: border-box; height: 40px; min-height: 40px; max-height: 110px; resize: none; font-size: 16px; line-height: 1.4; padding: 4px 8px; field-sizing: content; }
+  .composer-input textarea { height: 40px; }
+  @supports (field-sizing: content) { .composer-input textarea { height: auto; } }
+  .composer-actions { display: flex; gap: 4px; align-self: end; min-width: 0; }
+  .composer-actions .btn { box-sizing: border-box; width: auto; height: 40px; min-width: 52px; padding: 0 10px; }
+  .composer-hint:not(.voice-status) { display: none; }
+  .bench-line { font-size: 11.5px; gap: 6px; }
+
+  /* one slim row: [+] [message] [Send]. The + opens a tray with the file button and the folder picker. */
+  .composer:not(.calling) { grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; }
+  .composer:not(.calling) .composer-actions { display: contents; }
+  .composer-more { display: inline-flex; box-sizing: border-box; order: 1; width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 22px; line-height: 1; }
+  .composer-input { order: 2; }
+  .composer-send { display: flex; gap: 4px; order: 3; }
+  .composer-tray { display: none; order: 4; grid-column: 1 / -1; gap: 6px; align-items: center; }
+  .composer.more-open .composer-tray { display: flex; }
+  .bench-line { order: 5; }
+  .composer:not(.more-open) .bench-line { display: none; }
+  .composer-hint { order: 6; }
+}
+@media (max-width: 360px) { .cp-meta { display: none; } }

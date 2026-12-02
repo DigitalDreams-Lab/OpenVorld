@@ -24,6 +24,7 @@ import { Toasts } from '../ui/Toasts';
 import { AgentBalloons } from '../ui/AgentBalloons';
 import { lastActivityLine } from '../activity';
 import { VoiceDock } from '../ui/VoiceDock';
+import { useHintHidden } from '../ui/hintPref';
 import { canListen, introduce, loadVoiceConfig, pttDown, pttUp, stop as stopVoice } from '../voice';
 
 /** A vorld just drafted from a link (the new-vorld form leaves a note): once it is on screen, the crew introduces itself, once. */
@@ -37,6 +38,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   const vorld = useStore((s) => s.vorld);
   const talkingTo = useStore((s) => s.talkingTo);
   const modal = useStore((s) => s.modal);
+  const hintHidden = useHintHidden();
   const partyId = useStore((s) => s.partyId);
   const [err, setErr] = useState<string | null>(null);
   const [ready, setReady] = useState(false);       // the map has drawn its first frame; until then a loading screen covers the empty canvas
@@ -155,7 +157,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
 
   if (err) return <div className="fatal">{err} <button className="btn" onClick={onExit}>Back</button></div>;
   return (
-    <div className="game">
+    <div className={`game${vorld && !hintHidden && !talkingTo && !partyId && !modal ? ' has-hint' : ''}`}>
       <div ref={host} className="phaser-host" />
       {!ready && <div className="loading" role="status" aria-live="polite"><div className="loading-bar" aria-hidden="true" /><span>{vorld?.mode === 'office' ? 'Opening your office…' : 'Opening your vorld…'}</span></div>}
       {vorld && <Hud onExit={onExit} />}
@@ -171,7 +173,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {vorld && modal === 'browser' && <BrowserModal />}
       {vorld && modal === 'member' && talkingTo && <MemberSettings key={`settings:${talkingTo}`} id={talkingTo} />}
       <Toasts />
-      {vorld && !talkingTo && !partyId && !modal && <div className="hint">{vorld.theme?.hint || 'WASD or click to walk · E to talk · the Party Hall stands in the plaza'}</div>}
+      {vorld && !hintHidden && !talkingTo && !partyId && !modal && <div className="hint">{vorld.theme?.hint || 'WASD or click to walk · E to talk · the Party Hall stands in the plaza'}</div>}
     </div>
   );
 }

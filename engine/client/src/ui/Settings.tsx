@@ -6,6 +6,7 @@ import { api } from '../api';
 import { emit, setState, toast, useStore } from '../store';
 import { play, setSfxVolume } from '../audio/sfx';
 import { notify, notifyPrefs, setNotifyPrefs } from '../notify';
+import { setHintHidden, useHintHidden } from './hintPref';
 import { FolderPicker, useFolderDialog } from './FolderPicker';
 import { openAbout, APP_VERSION, BrandIcon } from './Brand';
 import { AddYourBrain } from './AddYourBrain';
@@ -95,6 +96,8 @@ export function Settings() {
 
         <ProjectFolder />
         <DefaultFolder />
+        <h3>Display</h3>
+        <HintSetting />
         <h3>Sound</h3>
         <label className="form-row"><span>Effects</span><input type="range" min={0} max={1} step={0.05} defaultValue={0.8} onChange={(e) => { setSfxVolume(Number(e.target.value)); play('ui.click'); }} /></label>
         <h3>Notifications</h3>
@@ -207,6 +210,12 @@ function DefaultFolder() {
 }
 
 /** How the crew gets your attention: a chime when someone needs you, and desktop notifications while the window is out of sight. */
+/** The walking hint at the bottom of the map; the choice is kept in this browser and takes effect at once. */
+function HintSetting() {
+  const hidden = useHintHidden();
+  return <label className="check"><input type="checkbox" checked={!hidden} onChange={(e) => setHintHidden(!e.target.checked)} /> Show the hint at the bottom of the map (how to walk and talk)</label>;
+}
+
 function NotifySettings() {
   const [prefs, setPrefs] = useState(notifyPrefs());
   const set = (patch: Partial<typeof prefs>) => { setNotifyPrefs(patch); setPrefs(notifyPrefs()); };
