@@ -1,12 +1,12 @@
-version: 0.27.1
+version: 0.29.0
 files:
-  - url: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.27.1/OpenVorld-0.27.1-linux-x86_64.AppImage
-    sha512: wh9gWvDUsJLh7PAC+xMYlWJpJcdWzSW/2BnonWCI0zix5ulD+3G9A43djVaxoPITo2KS4MdmuIo6/mZSIAQQ3g==
-    size: 197212070
-path: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.27.1/OpenVorld-0.27.1-linux-x86_64.AppImage
-sha512: wh9gWvDUsJLh7PAC+xMYlWJpJcdWzSW/2BnonWCI0zix5ulD+3G9A43djVaxoPITo2KS4MdmuIo6/mZSIAQQ3g==
-releaseNotes: "- README shows the office: a village and an office side by side,
-  a party in each, and the new vorld form with the Village or Office choice. The
-  screenshot script builds an office demo world (Launch Studio HQ) and points at
-  parties by name now that every vorld has an all-hands room."
-releaseDate: 2026-12-01T19:15:19.372Z
+  - url: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.29.0/OpenVorld-0.29.0-linux-x86_64.AppImage
+    sha512: F5mVaFtF/6eRFpjXk5/DWyqHN/jyJomtf06PwA3/vzwo+DablbPGjVR7R24BiweX9j/6/j5tLb7wCAi1cfBGLQ==
+    size: 197207975
+path: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.29.0/OpenVorld-0.29.0-linux-x86_64.AppImage
+sha512: F5mVaFtF/6eRFpjXk5/DWyqHN/jyJomtf06PwA3/vzwo+DablbPGjVR7R24BiweX9j/6/j5tLb7wCAi1cfBGLQ==
+releaseNotes: "- The secretary (the companion) can suggest a hire: ask it to
+  hire someone and the New agent form opens filled in with a name, a job and
+  what they do; nothing is created until you press Create. Also fixes the office
+  cat jumping across the room when its way to the bed was blocked."
+releaseDate: 2026-12-11T16:18:43.174Z

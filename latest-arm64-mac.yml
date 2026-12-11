@@ -1,12 +1,12 @@
-version: 0.27.1
+version: 0.29.0
 files:
-  - url: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.27.1/OpenVorld-0.27.1-mac-arm64.zip
-    sha512: aRsSCjWU/JzycGaXO2EeUxR+MhP258Cf04hh7kGtBTfkNopBiXx0bAXR8gEs9RkaddOwH4e2YI8DhhdS4IOBrA==
-    size: 189416873
-path: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.27.1/OpenVorld-0.27.1-mac-arm64.zip
-sha512: aRsSCjWU/JzycGaXO2EeUxR+MhP258Cf04hh7kGtBTfkNopBiXx0bAXR8gEs9RkaddOwH4e2YI8DhhdS4IOBrA==
-releaseNotes: "- README shows the office: a village and an office side by side,
-  a party in each, and the new vorld form with the Village or Office choice. The
-  screenshot script builds an office demo world (Launch Studio HQ) and points at
-  parties by name now that every vorld has an all-hands room."
-releaseDate: 2026-12-01T19:25:23.504Z
+  - url: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.29.0/OpenVorld-0.29.0-mac-arm64.zip
+    sha512: fIR1noQfYbbnyE3jPugKfaW+h7Nm/fqtHNCX66kOKCNvroMnKhooN4jNgnk7pI/H8xqfuklsDi8mMBAiTH33cg==
+    size: 189414356
+path: https://github.com/DigitalDreams-Lab/OpenVorld/releases/download/v0.29.0/OpenVorld-0.29.0-mac-arm64.zip
+sha512: fIR1noQfYbbnyE3jPugKfaW+h7Nm/fqtHNCX66kOKCNvroMnKhooN4jNgnk7pI/H8xqfuklsDi8mMBAiTH33cg==
+releaseNotes: "- The secretary (the companion) can suggest a hire: ask it to
+  hire someone and the New agent form opens filled in with a name, a job and
+  what they do; nothing is created until you press Create. Also fixes the office
+  cat jumping across the room when its way to the bed was blocked."
+releaseDate: 2026-12-11T16:25:26.171Z
